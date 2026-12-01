@@ -49,3 +49,9 @@ python -m unittest discover -s credit/kroger_fy2025 -q
 ```
 
 The offline suite uses synthetic prices and selected public filing extracts. Optional private archive checks skip when those files are absent. [Release workflow and hosting](DEVELOPING.md)
+
+## Reverse stress testing · 2.2.0
+
+In **Credit Stress Testing**, select **Open reverse stress testing**. Choose the starting scenario, timing assumption and analytical coverage target. The view finds sampled crossings for coverage, cash reserves, revolving credit exhaustion and unmet funding. It also shows how the result changes without modeled refinancing.
+
+In the Kroger equal-timing case, removing refinancing brings modeled unmet funding forward from about **4.42 pp** to **3.60 pp** of additional EBITDA margin compression, even as the annual coverage breach moves slightly later. These are conditional model results. [Methodology and reproduction](credit/kroger_fy2025/REVERSE_STRESS.md)

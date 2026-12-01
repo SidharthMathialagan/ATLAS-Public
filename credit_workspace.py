@@ -9,6 +9,7 @@ import pandas as pd
 import streamlit as st
 
 from credit_search import render_search
+from credit_reverse_ui import render_reverse
 from credit_education import guide, headline
 from credit.kroger_fy2025.audit import build_schedule, read_table
 from credit.kroger_fy2025.liquidity_bridge import load_inputs, project
@@ -438,6 +439,8 @@ def render_credit(*, preview=False):
         st.write(f"Active CFADS proxy of ${result['Cash available for debt service proxy']:,.0f}m against ${result['Scheduled debt service']:,.0f}m in modeled debt service.")
         st.caption("The severe preset already excludes discretionary refinancing. The combined case applies moderate downside with the same refinancing exclusion.")
         guide("stress")
+        if st.checkbox("Open reverse stress testing", key="credit_reverse_open"):
+            render_reverse(scenario, facts, schedule, rows, weights, table_md)
     with exports:
         brief, detail = build_reports(scenario, result, comparison, metrics, ledger, maturities, commentary)
         charts = {"Annual and payment-period coverage (×)": ("Coverage proxy", "×",
