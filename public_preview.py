@@ -5,5 +5,5 @@ from credit_workspace import render_credit
 
 st.set_page_config(page_title="ATLAS Credit Intelligence Public Preview", layout="wide")
 st.title("ATLAS")
-st.caption("Public Credit Preview · v2.3.1")
+st.caption("Public Credit Preview · v2.3.2")
 render_credit(preview=True)

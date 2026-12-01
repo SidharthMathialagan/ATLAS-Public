@@ -62,6 +62,6 @@ The offline preview adds **Walmart**, **Verizon** and a cash-investment comparis
 
 The full local workstation includes expanded borrower evidence, an analyst-defined Kroger fixed-cost alternative and a separate JPMorgan holding-company earnings sensitivity. Live SEC validation requires a privately configured operator contact. The hosted entry point continues using reviewed offline data. [Borrower methodology](credit/SEC_BORROWER_EVIDENCE.md) · [Operating costs](credit/kroger_fy2025/OPERATING_COSTS.md) · [Bank risk](credit/BANK_RISK.md)
 
-## ATLAS 2.3.1 · Live validation and expanded offline cases
+## ATLAS 2.3.2 · Live validation and expanded offline cases
 
 The offline preview adds Home Depot's debt structure, JPMorgan holding-company evidence and a standardized CET1 peer comparison. Kroger's fixed-cost controls are available alongside its original scenario model. The local workstation adds source-reviewed instrument and facility evidence, borrower operating models, and verified SEC registrant routing. Live retrieval remains disabled in the hosted entry point. [Validation and scope](credit/COMPLETION_231.md)
