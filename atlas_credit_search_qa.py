@@ -68,3 +68,31 @@ class CreditSearchChecks(unittest.TestCase):
         next(button for button in app.button if button.label == "Retrieve credit financials").click().run()
         self.assertFalse(app.exception)
         self.assertTrue(any("Exxon Mobil" in h.value for h in app.subheader))
+
+    def test_53_week_working_capital_and_complete_maturity_buckets(self):
+        from credit_search import MATURITIES
+        start, end, filed = "2025-01-26", "2026-01-31", "2026-03-01"
+        earlier_start, earlier_end = "2024-01-28", "2025-01-25"
+
+        def fact(amount, instant=False, prior=False):
+            return {"val": amount * 1_000_000, "form": "10-K", "filed": "2025-03-01" if prior else filed,
+                    "accn": "1-25-1" if prior else "1-26-1", "end": earlier_end if prior else end,
+                    **({} if instant else {"start": earlier_start if prior else start})}
+
+        facts = {"Revenues": [fact(371), fact(350, prior=True)],
+                 "CostOfRevenue": [fact(200)],
+                 "AccountsReceivableNetCurrent": [fact(31, True), fact(29, True, True)],
+                 "InventoryNet": [fact(25, True), fact(15, True, True)],
+                 "AccountsPayableCurrent": [fact(15, True), fact(5, True, True)],
+                 **{tag: [fact(n, True)] for n, tag in enumerate(MATURITIES.values(), 1)}}
+        data = {"cik": 1, "sic": "3711", "facts": {"us-gaap": {name: {"units": {"USD": rows}}
+                                                               for name, rows in facts.items()}}}
+        _, _, metrics, _ = credit_record(data, date(2026, 3, 1))
+        values = metrics.set_index("Metric")["Value"]
+        self.assertAlmostEqual(values["Days sales outstanding proxy"], 30)
+        self.assertAlmostEqual(values["Cash conversion cycle proxy"], 48.55)
+        self.assertEqual(values["Operating working capital"], 41)
+        self.assertEqual(values["Debt principal across six maturity buckets"], 21)
+        del data["facts"]["us-gaap"][list(MATURITIES.values())[-1]]
+        _, _, metrics, _ = credit_record(data, date(2026, 3, 1))
+        self.assertEqual(metrics.set_index("Metric").loc["Debt principal across six maturity buckets", "Evidence"], "Missing")

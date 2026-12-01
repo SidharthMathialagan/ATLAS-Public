@@ -69,10 +69,10 @@ class CreditWorkspaceChecks(unittest.TestCase):
         entry = str(Path(__file__).with_name("public_preview.py"))
         preview = AppTest.from_file(entry, default_timeout=30).run()
         self.assertFalse(preview.exception)
-        self.assertEqual([item.label for item in preview.selectbox], ["Credit scenario", "Cash timing"])
-        self.assertNotIn("Custom", preview.selectbox[0].options)
+        self.assertEqual([item.label for item in preview.selectbox], ["Public credit case", "Credit scenario", "Cash timing"])
+        self.assertNotIn("Custom", preview.selectbox[1].options)
         self.assertFalse(preview.text_input)
-        preview.selectbox[1].set_value("FY2025 cash-flow pattern").run()
+        preview.selectbox[2].set_value("FY2025 cash-flow pattern").run()
         self.assertFalse(preview.exception)
         metrics = {metric.label: metric.value for metric in preview.metric}
         self.assertEqual(metrics["Annual debt-service coverage proxy"], "1.61×")
@@ -80,4 +80,17 @@ class CreditWorkspaceChecks(unittest.TestCase):
         self.assertEqual(metrics["Peak unmet funding"], "$0m")
         self.assertTrue(preview.get("download_button"))
         fresh = AppTest.from_file(entry, default_timeout=30).run()
-        self.assertEqual(fresh.selectbox[1].value, "Equal assumed weights")
+        self.assertEqual(fresh.selectbox[2].value, "Equal assumed weights")
+
+    def test_public_historical_cases_and_comparison(self):
+        from streamlit.testing.v1 import AppTest
+
+        preview = AppTest.from_file(str(Path(__file__).with_name("public_preview.py")), default_timeout=30).run()
+        for choice, expected in (("Walmart · Historical filing", "Walmart"),
+                                 ("Verizon · Historical filing", "Verizon"),
+                                 ("Walmart and Verizon · Cash comparison", "Cash generation")):
+            preview.selectbox[0].set_value(choice).run()
+            self.assertFalse(preview.exception)
+            self.assertFalse(preview.text_input)
+            self.assertTrue(any(expected in heading.value for heading in preview.subheader))
+            self.assertTrue(preview.get("download_button"))

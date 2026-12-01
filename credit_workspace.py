@@ -1,5 +1,6 @@
 """Research workspace backed by verified inputs and one shared scenario calculation."""
 from pathlib import Path
+from datetime import date
 import csv
 import math
 import re
@@ -8,8 +9,10 @@ import altair as alt
 import pandas as pd
 import streamlit as st
 
-from credit_search import render_search
+from bank_risk_workspace import render_bank_risk
+from credit_search import render_search, render_credit_record, verified_snapshot
 from credit_reverse_ui import render_reverse
+from credit_operating import fixed_cost_projection, incremental_working_capital, revised_capex
 from credit_education import guide, headline
 from credit.kroger_fy2025.audit import build_schedule, read_table
 from credit.kroger_fy2025.liquidity_bridge import load_inputs, project
@@ -216,14 +219,54 @@ def timing_comparison(scenario, facts, schedule, weights, period):
     }), equal + historical
 
 
+def render_offline_cases(choice):
+    verified_on = date(2026, 11, 29)
+    choices = {"Walmart · Historical filing": "WMT", "Verizon · Historical filing": "VZ"}
+    if choice in choices:
+        ticker = choices[choice]
+        result = verified_snapshot(ticker, verified_on, None)
+        render_credit_record(ticker, result, "reviewed historical extract",
+                             "Verified historical filing extract", table_md=table_md, allow_scenario=False)
+        return
+    comparisons = []
+    for case, ticker in choices.items():
+        extracted, label, metrics, _ = verified_snapshot(ticker, verified_on, None)
+        values = metrics.set_index("Metric")["Value"]
+        period = extracted["periods"][label]
+        ppe = values["Capital expenditure"]
+        broader = values["Cash investment including other items"]
+        comparisons.append({"Borrower": case.split(" ·")[0], "Fiscal year end": period["end"],
+                            "Operating cash flow (USDm)": values["Operating cash flow"],
+                            "Cash PP&E (USDm)": ppe, "Investment incl. software (USDm)": broader,
+                            "Cash after disclosed investment (USDm)": values["Operating cash flow"] -
+                            (ppe if pd.notna(ppe) else broader),
+                            "Filing": extracted["sources"]["Filing URL"].iat[0]})
+    frame = pd.DataFrame(comparisons)
+    st.subheader("Cash generation and reinvestment")
+    st.dataframe(frame, hide_index=True, column_config={"Filing": st.column_config.LinkColumn("Form 10-K")})
+    st.write("Walmart and Verizon generated similar operating cash in the selected fiscal years. "
+             "Walmart used a larger amount on the investment measure shown. Different fiscal dates and "
+             "investment definitions limit direct comparison of the residual cash. Neither residual includes scheduled debt principal.")
+    st.download_button("Download historical comparison (CSV)", frame.to_csv(index=False),
+                       "ATLAS_WMT_VZ_comparison.csv", "text/csv")
+    guide("overview", "debt")
+
+
 def render_credit(*, preview=False):
     st.title("Credit Intelligence")
     st.caption("Source-reconciled corporate credit research · USD millions unless shown otherwise")
     if preview:
-        st.info("Public Preview · Kroger filing facts and hypothetical credit scenarios. Live data retrieval is disabled.")
-        choice = "KR · Kroger"
+        st.info("Public Preview · Reviewed filing facts and hypothetical Kroger scenarios. Live data retrieval is disabled.")
+        choice = st.selectbox("Public credit case", ["KR · Kroger", "Walmart · Historical filing",
+                                                    "Verizon · Historical filing", "Walmart and Verizon · Cash comparison"])
+        if choice != "KR · Kroger":
+            render_offline_cases(choice)
+            return
     else:
-        choice = st.selectbox("Borrower", ["KR · Kroger", "UNP · Union Pacific", "Search SEC by ticker"])
+        choice = st.selectbox("Borrower", ["KR · Kroger", "UNP · Union Pacific", "Search SEC by ticker", "JPM · Bank Risk Intelligence"])
+    if choice == "JPM · Bank Risk Intelligence":
+        render_bank_risk(table_md)
+        return
     if choice == "Search SEC by ticker":
         render_search(table_md)
         return
@@ -439,8 +482,78 @@ def render_credit(*, preview=False):
         st.write(f"Active CFADS proxy of ${result['Cash available for debt service proxy']:,.0f}m against ${result['Scheduled debt service']:,.0f}m in modeled debt service.")
         st.caption("The severe preset already excludes discretionary refinancing. The combined case applies moderate downside with the same refinancing exclusion.")
         guide("stress")
+        advanced = None
+        if not preview and st.checkbox("Compare an analyst-defined fixed-cost model", key="credit_fixed_cost"):
+            st.caption("The conventional scenario above retains its original margin-based model. "
+                       "The alternative is calibrated to reported historical revenue and EBITDA. The cost split is an analyst assumption.")
+            fixed_share = st.slider("Fixed share of historical cash operating costs (%)", 0, 100, 30)
+            realization = st.slider("EBITDA change carried into pre-interest cash (%)", 0, 100, 100)
+            cash_adjustment = st.number_input("Other incremental cash adjustment (USDm)", value=0.0)
+            candidate = {**scenario, "fixed_operating_cost_share": fixed_share / 100,
+                         "ebitda_cash_realization": realization / 100, "incremental_cash_adjustment": cash_adjustment}
+            with st.expander("Optional cash timing and capex adjustments"):
+                st.caption("Leave zero to retain the scenario assumptions. Enter an independent inventory and supplier purchase base if using timing sensitivities.")
+                purchase_base = st.number_input("Analyst inventory and supplier cost base (USDm)", min_value=0.0, value=0.0)
+                changes = tuple(st.number_input(label, value=0.0) for label in
+                                ("Additional receivable days", "Additional inventory days", "Additional payable days"))
+                more_capex = st.number_input("Additional maintenance or committed PP&E (USDm)", min_value=0.0, value=0.0)
+                discretionary = st.number_input("Identified discretionary baseline PP&E (USDm)", min_value=0.0,
+                                                max_value=float(scenario["capex"]), value=0.0)
+                deferred = st.number_input("Discretionary PP&E deferred (USDm)", min_value=0.0,
+                                           max_value=discretionary, value=0.0)
+            timing_bridge = {}
+            try:
+                operating = fixed_cost_projection(facts, candidate)
+                if not purchase_base and any(changes[1:]):
+                    raise ValueError("Enter the analyst inventory and supplier cost base to change inventory or payable days.")
+                timing_bridge = incremental_working_capital(operating["sales"], purchase_base, 364, changes)
+                candidate["wc_use"] += sum(timing_bridge.values())
+                candidate["capex"] = revised_capex(scenario["capex"], more_capex, discretionary, deferred)
+            except ValueError as exc:
+                st.warning(str(exc))
+            else:
+                advanced = candidate
+                advanced_rows = project(advanced, facts, schedule)
+                alt_summary = summarize(advanced_rows)
+                comparison_metrics = ("Coverage proxy", "Cash available for debt service proxy", "Pre-interest operating cash",
+                           "Lowest period-end cash", "Ending revolver used", "Funding shortfall")
+                display = pd.DataFrame(
+                    {"Metric": ["Revenue (USDm)", "EBITDA (USDm)", *comparison_metrics],
+                     "Original margin model": [rows[0]["annual_assumed_sales"], rows[0]["annual_assumed_ebitda"],
+                                               *(result[k] for k in comparison_metrics)],
+                     "Fixed-cost model": [operating["sales"], operating["ebitda"], *(alt_summary[k] for k in comparison_metrics)]})
+                st.dataframe(display.round(2), hide_index=True)
+                guide_rows = {
+                    "Fixed operating costs (USDm)": operating["fixed_cost"],
+                    "Variable operating costs (USDm)": operating["variable_cost"],
+                    "EBITDA margin (%)": 100 * operating["margin"] if operating["margin"] is not None else None,
+                    "EBITDA break-even sales (USDm)": operating["ebitda_break_even"],
+                    "EBIT break-even sales (USDm)": operating["ebit_break_even"],
+                    "Degree of operating leverage (×)": operating["operating_leverage"],
+                }
+                details = pd.DataFrame(guide_rows.items(), columns=["Metric", "Value"])
+                st.dataframe(details.round(2), hide_index=True)
+                if any(changes) or more_capex or deferred:
+                    st.caption("Additional cash uses from day changes (USDm) · " + " · ".join(
+                        f"{name} {amount:+,.2f}" for name, amount in timing_bridge.items()))
+                    st.caption(f"Revised working-capital use {candidate['wc_use']:,.2f} USDm · "
+                               f"Revised cash PP&E {candidate['capex']:,.2f} USDm. "
+                               "Calculated dollar adjustments stay fixed in the subsequent reverse search.")
+                st.write("Fixed costs stay in place as sales fall. A separate margin shock changes the variable input-cost rate. "
+                         "The cash adjustment can represent incremental cash taxes or other operating items. Enter working capital separately "
+                         "to avoid counting the same use of cash twice.")
+                with st.expander("Understand the Metrics · Operating leverage"):
+                    st.write("If sales are 100 and variable costs are 60, each extra dollar of sales contributes 0.40 before fixed costs. "
+                             "With fixed costs of 20, EBITDA breaks even at sales of 50. EBIT break-even also covers depreciation. "
+                             "Neither threshold accounts for debt repayments.")
+                compare_report = "# ATLAS Kroger operating model comparison\n\n" + table_md(display.round(2)) + "\n\n" + table_md(details.round(2))
+                st.download_button("Download operating-model comparison (Markdown)", compare_report,
+                                   "ATLAS_KR_operating_models.md", mime="text/markdown")
         if st.checkbox("Open reverse stress testing", key="credit_reverse_open"):
-            render_reverse(scenario, facts, schedule, rows, weights, table_md)
+            reverse_case = scenario
+            if advanced is not None and st.checkbox("Use fixed-cost model in reverse stress testing"):
+                reverse_case = {**advanced, "case": scenario["case"] + " · fixed-cost model"}
+            render_reverse(reverse_case, facts, schedule, project(reverse_case, facts, schedule), weights, table_md)
     with exports:
         brief, detail = build_reports(scenario, result, comparison, metrics, ledger, maturities, commentary)
         charts = {"Annual and payment-period coverage (×)": ("Coverage proxy", "×",

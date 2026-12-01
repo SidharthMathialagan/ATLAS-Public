@@ -40,6 +40,10 @@ def render_reverse(case, facts, schedule, rows, weights, table_md):
     st.write("Choose a financial threshold and find how much additional stress crosses it.")
     context = f"The Kroger Co. · {case['case']} · {case['cash_timing']}"
     st.caption(context)
+    if "fixed_operating_cost_share" in case:
+        st.caption(f"Analyst assumptions · fixed cost share {case['fixed_operating_cost_share']:.0%} · "
+                   f"incremental EBITDA cash realization {case.get('ebitda_cash_realization', 1):.0%}. "
+                   "Margin compression adds to the variable input-cost rate.")
     variable = st.selectbox("Stress variable", list(VARIABLES), format_func=lambda v: VARIABLES[v][0])
     threshold = st.selectbox("Focus threshold", list(THRESHOLDS), format_func=THRESHOLDS.get)
     target = st.selectbox("Analytical coverage target", [1.0, 1.2, 1.5], format_func=lambda n: f"{n:.1f}×")
@@ -132,7 +136,11 @@ def render_reverse(case, facts, schedule, rows, weights, table_md):
     with st.expander("Understand the Metrics · Reverse stress"):
         for header, detail in GUIDE.items():
             st.markdown(f"**{header}.** {detail}")
-    report = "\n\n".join(("# ATLAS | Kroger reverse stress research", context, method,
+    cost_assumptions = (f"Fixed cost share {case['fixed_operating_cost_share']:.0%}. "
+                        f"EBITDA cash realization {case.get('ebitda_cash_realization', 1):.0%}. "
+                        f"Other operating adjustment {case.get('incremental_cash_adjustment', 0):,.2f} USDm."
+                        if "fixed_operating_cost_share" in case else "Original percentage-margin model.")
+    report = "\n\n".join(("# ATLAS | Kroger reverse stress research", context, method, cost_assumptions,
                            f"Coverage target {target:.1f}× · {period}.", explanation,
                            "## Thresholds", table_md(table.round(4)),
                            "## Starting assumptions", table_md(inputs.round(4)),

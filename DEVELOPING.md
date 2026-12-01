@@ -12,3 +12,7 @@ Keep archived price data, market-derived results without redistribution clearanc
 ## Streamlit Community Cloud
 
 Use the free service. Connect public GitHub repositories only and deploy `public_preview.py` from `main`. Select Python 3.13 and leave Secrets empty. Verify actual host startup, separate browser sessions and simultaneous report downloads before sharing the URL. Free hosts can sleep and have resource limits. [Official deployment instructions](https://docs.streamlit.io/deploy/streamlit-community-cloud/deploy-your-app/deploy)
+
+## Local SEC configuration
+
+Run `install -d -m 700 "$HOME/.config/atlas"`, then `nano "$HOME/.config/atlas/settings.toml"`. Enter `sec_contact = "your real operator email"` using your own address, save with Control-O and Return, and exit with Control-X. Run `chmod 600 "$HOME/.config/atlas/settings.toml"`. Keep the file outside Git. For a local smoke test, use `python atlas_sec_credit_check.py`. This requests fresh Company Facts with the configured contact and labels the provenance of each response. Production hosting stays offline.

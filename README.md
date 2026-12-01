@@ -55,3 +55,9 @@ The offline suite uses synthetic prices and selected public filing extracts. Opt
 In **Credit Stress Testing**, select **Open reverse stress testing**. Choose the starting scenario, timing assumption and analytical coverage target. The view finds sampled crossings for coverage, cash reserves, revolving credit exhaustion and unmet funding. It also shows how the result changes without modeled refinancing.
 
 In the Kroger equal-timing case, removing refinancing brings modeled unmet funding forward from about **4.42 pp** to **3.60 pp** of additional EBITDA margin compression, even as the annual coverage breach moves slightly later. These are conditional model results. [Methodology and reproduction](credit/kroger_fy2025/REVERSE_STRESS.md)
+
+## ATLAS 2.3 · Borrower evidence and historical cases
+
+The offline preview adds **Walmart**, **Verizon** and a cash-investment comparison. Their evidence supports historical financial analysis. Kroger remains the documented funding and reverse stress case. [Historical case reconciliation](credit/HISTORICAL_CASES.md)
+
+The full local workstation includes expanded borrower evidence, an analyst-defined Kroger fixed-cost alternative and a separate JPMorgan holding-company earnings sensitivity. Live SEC validation requires a privately configured operator contact. The hosted entry point continues using reviewed offline data. [Borrower methodology](credit/SEC_BORROWER_EVIDENCE.md) · [Operating costs](credit/kroger_fy2025/OPERATING_COSTS.md) · [Bank risk](credit/BANK_RISK.md)

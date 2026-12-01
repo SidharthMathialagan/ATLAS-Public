@@ -56,3 +56,19 @@ class CreditReleaseChecks(TestCase):
         self.assertAlmostEqual(summarize(base)["Coverage proxy"], summarize(other)["Coverage proxy"])
         self.assertIn("$0m of assumed upfront fees", interpretation(summarize(base), base, cases[0]))
         self.assertEqual(summarize(other)["Funding shortfall"], 0)
+
+    def test_refresh_bypasses_recent_company_facts_and_labels_path(self):
+        from unittest.mock import MagicMock, patch
+
+        url = "https://data.sec.gov/fixture-refresh"
+        response = MagicMock(status_code=200)
+        response.json.side_effect = [{"version": 1}, {"version": 2}]
+        sources = {}
+        with patch("financial_engine.requests.get", return_value=response) as request:
+            self.assertEqual(get_json(url, "fixture@example.invalid", provenance=sources)["version"], 1)
+            self.assertEqual(sources[url], "Fresh SEC response")
+            self.assertEqual(get_json(url, "fixture@example.invalid", provenance=sources)["version"], 1)
+            self.assertEqual(sources[url], "Recent cache")
+            self.assertEqual(get_json(url, "fixture@example.invalid", fresh=True, provenance=sources)["version"], 2)
+            self.assertEqual(sources[url], "Fresh SEC response")
+            self.assertEqual(request.call_count, 2)

@@ -46,15 +46,26 @@ _SEC_CACHE = {}
 _SEC_LAST_REQUEST = 0.0
 
 
-def get_json(url, email):
+def get_json(url, email, *, fresh=False, provenance=None):
+    return _get_sec(url, email, fresh=fresh, provenance=provenance)
+
+
+def get_filing_html(url, email):
+    return _get_sec(url, email, as_html=True)
+
+
+def _get_sec(url, email, *, fresh=False, provenance=None, as_html=False):
     if not email or "@" not in email or any(c.isspace() for c in email):
         raise ValueError("Configure a valid SEC operator email locally, or enter it for this session.")
     global _SEC_LAST_REQUEST
-    ttl = 21600 if url == TICKERS_URL else 900
+    ttl = 21600 if url == TICKERS_URL or as_html else 900
+    cache_key = (url, "html") if as_html else url
     with _SEC_LOCK:
         now = time.monotonic()
-        cached = _SEC_CACHE.get(url)
-        if cached and now - cached[0] < ttl:
+        cached = _SEC_CACHE.get(cache_key)
+        if cached and not fresh and now - cached[0] < ttl:
+            if provenance is not None:
+                provenance[url] = "Recent cache"
             return cached[1]
         for attempt in range(2):
             time.sleep(max(0, .25 - (time.monotonic() - _SEC_LAST_REQUEST)))
@@ -73,24 +84,33 @@ def get_json(url, email):
                 time.sleep(.5)
                 continue
             response.raise_for_status()
-            result = response.json()
+            result = response.text if as_html else response.json()
             if len(_SEC_CACHE) >= 16:
                 _SEC_CACHE.pop(next(iter(_SEC_CACHE)))
-            _SEC_CACHE[url] = (time.monotonic(), result)
+            _SEC_CACHE[cache_key] = (time.monotonic(), result)
+            if provenance is not None:
+                provenance[url] = "Fresh SEC response"
             return result
 
 
-def fetch_company(ticker, email):
-    mapping = get_json(TICKERS_URL, email)
+def fetch_company(ticker, email, *, fresh=False):
+    provenance = {}
+    mapping = get_json(TICKERS_URL, email, provenance=provenance)
     entry = next((x for x in mapping.values() if x["ticker"].upper() == ticker.upper()), None)
     if entry is None:
         raise ValueError(f"{ticker} is not in the SEC ticker directory.")
     cik = int(entry["cik_str"])
-    facts = dict(get_json(FACTS_URL.format(cik=cik), email))
+    facts_url = FACTS_URL.format(cik=cik)
+    facts = dict(get_json(facts_url, email, fresh=fresh, provenance=provenance))
+    if int(facts.get("cik", -1)) != cik:
+        raise ValueError("SEC Company Facts did not match the ticker directory CIK.")
+    submissions = f"https://data.sec.gov/submissions/CIK{cik:010d}.json"
     try:
-        facts["sic"] = get_json(f"https://data.sec.gov/submissions/CIK{cik:010d}.json", email).get("sic")
+        facts["sic"] = get_json(submissions, email, provenance=provenance).get("sic")
     except (requests.RequestException, ValueError):
-        pass
+        provenance[submissions] = "Unavailable"
+    facts["retrieval"] = {"Company Facts": provenance[facts_url], "Ticker directory": provenance[TICKERS_URL],
+                          "Issuer classification": provenance[submissions]}
     return facts
 
 
@@ -125,7 +145,7 @@ def _choose(pool, tags):
     return None
 
 
-def extract_financials(data, cutoff, *, additional_tags=None, additional_balance=(), period_end=None):
+def extract_financials(data, cutoff, *, additional_tags=None, additional_balance=(), additional_ytd=(), period_end=None):
     cutoff = pd.Timestamp(cutoff).date().isoformat()
     facts = data.get("facts", {}).get("us-gaap", {})
     if not facts:
@@ -133,6 +153,7 @@ def extract_financials(data, cutoff, *, additional_tags=None, additional_balance
     cik = int(data["cik"])
     metric_tags = {**TAGS, **(additional_tags or {})}
     balances = BALANCE | set(additional_balance)
+    ytd_metrics = YTD_DIFFERENCE | set(additional_ytd)
     period_end = pd.Timestamp(period_end).date().isoformat() if period_end else None
 
     def records(metric):
@@ -243,7 +264,7 @@ def extract_financials(data, cutoff, *, additional_tags=None, additional_balance
                 if rec is not None:
                     vals[metric] = rec["val"]
                     provenance(label, metric, rec)
-                elif kind == "Quarterly" and metric in YTD_DIFFERENCE:
+                elif kind == "Quarterly" and metric in ytd_metrics:
                     vals[metric] = recover_quarterly_cash_flow(metric, a, label)
                 else:
                     vals[metric] = None

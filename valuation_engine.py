@@ -34,12 +34,8 @@ def _sec_json(url, email):
 
 
 def _sec_text(url, email):
-    response = requests.get(url, headers={
-        "User-Agent": f"ATLAS Student Research {email}",
-        "Accept-Encoding": "gzip, deflate",
-    }, timeout=25)
-    response.raise_for_status()
-    return response.text
+    from financial_engine import get_filing_html
+    return get_filing_html(url, email)
 
 
 class _HtmlToLines(HTMLParser):

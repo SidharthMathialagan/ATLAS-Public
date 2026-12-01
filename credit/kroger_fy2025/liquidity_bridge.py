@@ -28,6 +28,10 @@ def project(scenario, facts, schedule):
     # The CFO baseline already embeds cash taxes, ordinary working capital,
     # ordinary operating leases and net cash interest. Remove only net interest.
     pre_interest_cfo = facts["cfo"] + facts["net_cash_interest"] + ebitda - base_ebitda
+    if "fixed_operating_cost_share" in scenario:
+        from credit_operating import fixed_cost_projection
+        operating = fixed_cost_projection(facts, scenario)
+        ebitda, pre_interest_cfo = operating["ebitda"], operating["pre_interest_cfo"]
     dates = schedule.get("period_ends", PERIOD_ENDS)
     weights = schedule.get("principal_weights", (.05, .05, .85, .05))
     equal = (0.25,) * 4

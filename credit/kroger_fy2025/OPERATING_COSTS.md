@@ -1,0 +1,11 @@
+# Optional fixed-cost analysis
+
+In the local Kroger Credit Stress Testing workspace select **Compare an analyst-defined fixed-cost model**. The original conventional model stays active in all legacy tabs. Select **Use fixed-cost model in reverse stress testing** to run the same liquidity engine with the alternative operating assumptions.
+
+Start from audited historical sales of $147,642m and operating EBITDA of $5,222m. The implied EBITDA-level operating cost base is $142,420m. A hypothetical 30% fixed share gives $42,726m of fixed costs. The rest becomes a variable cost rate calibrated to historical sales. The scenario's separate margin shock changes that rate. A revenue decline already changes the amount of variable costs and the absorption of fixed costs. The input-cost shock is a separate assumption.
+
+EBITDA equals sales less fixed and variable costs. EBITDA break-even divides fixed costs by the positive contribution margin. EBIT break-even adds historical depreciation to fixed costs first. Operating leverage divides sales contribution by EBITDA when EBITDA is positive. Break-even is unavailable with nonpositive contribution margin. Zero sales leaves fixed costs in place and EBITDA margin unavailable.
+
+Pre-interest operating cash starts from reported operating cash plus historical net cash interest. The model applies the chosen share of incremental EBITDA and any explicit extra operating cash adjustment. Working capital and cash PP&E stay separate in the existing bridge. The baseline already contains ordinary tax, working-capital and lease cash flows. Use the extra adjustment only for changes not modeled elsewhere. No issuer-reported economic cost split, maintenance capex split or automatic tax forecast is assumed.
+
+Optional timing adjustments use a 364-day model year, projected sales for receivables and a separate analyst-supplied cost base for inventory and payables. Additional payable days release cash. These sensitivities calculate incremental cash uses from day changes rather than predicting balances or cash taxes. Capex can increase for maintenance or committed investment. Deferral is limited to the explicitly designated discretionary share of baseline cash PP&E. Dollar adjustments computed at the selected case stay fixed inside the subsequent reverse search.
