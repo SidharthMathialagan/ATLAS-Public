@@ -1,0 +1,5 @@
+# ATLAS public repository
+
+The private development repository is the source of truth. Follow DEVELOPING.md when releasing updates. Transfer reviewed files only. Preserve separate Git histories and keep local configuration, third-party price archives, restricted outputs, credentials and unpublished material out of the public tree.
+
+Preserve verified calculations, source dates, scenario assumptions and missing values. Run offline checks and verify the Kroger preview and exports before publishing. Only public_preview.py is approved as the hosted entry point. Keep live market and SEC retrieval outside the hosted preview.

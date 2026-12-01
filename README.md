@@ -1,0 +1,51 @@
+# ATLAS · Financial research and corporate credit intelligence
+
+ATLAS is an independent financial research workstation that connects market performance, financial statements, valuation and borrower repayment capacity. It shows the inputs behind each result and where the available evidence ends.
+
+## Kroger · Why repayment timing matters
+
+Kroger reported **$7.311bn in FY2025 operating cash flow**. ATLAS calculates **$3.456bn after cash PP&E**, **$5.222bn in EBITDA** and **3.36× gross leverage** on **$17.566bn of funded debt**. [Kroger Form 10-K](https://www.sec.gov/Archives/edgar/data/56873/000110465926037723/kr-20260131x10k.htm)
+
+| Base scenario | Equal allocation | FY2025 cash-flow timing |
+| --- | ---: | ---: |
+| Annual debt-service coverage proxy | 1.61× | 1.61× |
+| October-period coverage proxy | 0.72× | 0.09× |
+| October cash available for debt service | $1,048.36m | $126.84m |
+| October scheduled debt service | $1,465.35m | $1,465.35m |
+| Modeled unmet funding | $0m | $0m |
+
+The historical timing case changes when modeled operating cash and cash PP&E land. Annual amounts and financing assumptions stay fixed. October cash generation covers less of the scheduled payments in the seasonal case. Accumulated cash and assumed financing cover the modeled uses at period end. The financing proceeds, access to revolving credit and payment timing are analyst assumptions. The coverage proxy does not establish definitive DSCR, covenant compliance or a lending decision. [Kroger source and audit methodology](credit/kroger_fy2025/README.md) · [Liquidity methodology](credit/kroger_fy2025/LIQUIDITY_BRIDGE.md)
+
+[Credit overview](docs/screenshots/01-kroger-credit-overview.png) · [Equal timing](docs/screenshots/02-kroger-equal-allocation.png) · [Historical timing](docs/screenshots/03-kroger-historical-seasonality.png) · [Seasonal liquidity](docs/screenshots/04-kroger-seasonal-liquidity.png)
+
+![ATLAS Kroger debt-service coverage with historical cash-flow timing](docs/screenshots/03-kroger-historical-seasonality.png)
+
+## What you can explore
+
+| Access | Scope |
+| --- | --- |
+| Local workstation | One- and three-session market studies, peer comparisons, SEC financial statements, EPS and valuation attribution, operating stress, credit analysis and reports. Local live-data use is subject to provider terms and SEC access requirements. |
+| Public source | Application code, financial methodology, selected filing extracts, synthetic market tests and Kroger screenshots. Public viewing does not grant a general software licence. |
+| Public Preview entry point | Kroger financial history, credit metrics, equal and historical timing, liquidity and stress scenarios, and PDF, Markdown and CSV reports. Live SEC, live market retrieval and arbitrary ticker lookup are disabled. |
+
+Market-model residuals and observed peer spreads answer different questions. Valuation attribution reconciles historical price changes mathematically. Union Pacific illustrates a balance-sheet and financing reconciliation where the evidence is insufficient for timed debt-service projections. ATLAS supports research and education, with no investment recommendations, credit ratings or automated lending decisions.
+
+## Run locally
+
+Use Python 3.13.
+
+```sh
+python3.13 -m venv .venv
+source .venv/bin/activate
+python -m pip install -r requirements.txt
+python -m streamlit run public_preview.py --server.address=127.0.0.1
+```
+
+To open the full workstation locally, run `python -m streamlit run app.py --server.address=127.0.0.1 --server.port=8502`. Local SEC access requires an operator contact. Use the empty example in `settings.example.toml` for private configuration. Offline use requires no contact.
+
+```sh
+python -m unittest discover -p '*_qa.py' -q
+python -m unittest discover -s credit/kroger_fy2025 -q
+```
+
+The offline suite uses synthetic prices and selected public filing extracts. Optional private archive checks skip when those files are absent. [Release workflow and hosting](DEVELOPING.md)

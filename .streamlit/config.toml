@@ -1,0 +1,9 @@
+# Shared ATLAS dark theme. Store operator settings outside the repository.
+[theme]
+base = "dark"
+primaryColor = "#43D9CB"
+backgroundColor = "#080F18"
+secondaryBackgroundColor = "#101C2B"
+textColor = "#E7EEF7"
+font = "sans serif"
+linkColor = "#6ECAD5"

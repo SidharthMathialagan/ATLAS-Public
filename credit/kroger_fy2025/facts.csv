@@ -1,0 +1,100 @@
+id,value,unit,source,locator
+ebit,1890,USDm,K,Statements of Operations
+da,3332,USDm,K,Statements of Operations and Cash Flows
+net_interest,639,USDm,K,Statements of Operations
+fifo_segment_ebitda,5379,USDm,K,Note 20 segment FIFO EBITDA
+adjusted_fifo_ebit,4905,USDm,K,MD&A adjusted FIFO operating profit
+earnings_cf,1024,USDm,K,Statements of Cash Flows
+fulfillment,2497,USDm,K,Statements of Cash Flows
+asset_impairment,187,USDm,K,Statements of Cash Flows
+lease_amortization,588,USDm,K,Statements of Cash Flows
+lifo,157,USDm,K,Statements of Cash Flows
+stock_comp,157,USDm,K,Statements of Cash Flows
+deferred_tax,-330,USDm,K,Statements of Cash Flows
+gain_assets,-13,USDm,K,Statements of Cash Flows
+invest_loss,41,USDm,K,Statements of Cash Flows
+other_adjustment,1,USDm,K,Statements of Cash Flows
+deposits_cf,68,USDm,K,Statements of Cash Flows
+receivables_cf,113,USDm,K,Statements of Cash Flows
+inventory_cf,-86,USDm,K,Statements of Cash Flows
+prepaids_cf,8,USDm,K,Statements of Cash Flows
+payables_cf,388,USDm,K,Statements of Cash Flows
+accrued_cf,165,USDm,K,Statements of Cash Flows
+tax_balances_cf,-115,USDm,K,Statements of Cash Flows
+rent_liabilities_cf,-529,USDm,K,Statements of Cash Flows
+other_operating_cf,-342,USDm,K,Statements of Cash Flows
+cfo,7311,USDm,K,Statements of Cash Flows FY2025
+cfo_fy24,5794,USDm,K,Statements of Cash Flows FY2024
+cfo_fy23,6788,USDm,K,Statements of Cash Flows FY2023 (53 weeks)
+ppe_payments,3855,USDm,K,Statements of Cash Flows FY2025
+ppe_payments_fy24,4017,USDm,K,Statements of Cash Flows FY2024
+ppe_payments_fy23,3904,USDm,K,Statements of Cash Flows FY2023
+lease_buyouts,33,USDm,K,Statements of Cash Flows capex reconciliation
+construction_payables_adjustment,40,USDm,K,Statements of Cash Flows capex reconciliation (outflow convention)
+issuer_capital_investment,3862,USDm,K,Statements of Cash Flows capex reconciliation
+cash_taxes,635,USDm,K,Statements of Cash Flows supplemental disclosure
+net_cash_interest,633,USDm,K,Statements of Cash Flows supplemental disclosure
+gross_cash_longterm_interest,832,USDm,K,Note 5 includes finance leases
+interest_income,199,USDm,K,Note 5 approximate accrual interest income
+finance_lease_cash_interest,89,USDm,K,Note 9 cash flow disclosure
+transfer_to_debt_holders,540,USDm,K,Statements of Cash Flows debt payments including finance leases
+ocado_operating_cash,104,USDm,K,Note 9 portion of Ocado termination payment
+ocado_financing_cash,246,USDm,K,Note 9 portion of Ocado termination payment
+dividends,885,USDm,K,Statements of Cash Flows
+cash,3334,USDm,K,Balance Sheet cash and temporary cash investments
+opening_cash,3959,USDm,K,Balance Sheet prior year cash and temporary cash investments
+current_debt,1802,USDm,K,Balance Sheet includes finance leases
+longterm_debt,15764,USDm,K,Balance Sheet includes finance leases
+nonlease_debt,15875,USDm,K,Note 5 debt excluding finance leases
+finance_leases,1691,USDm,K,Note 9 present value
+current_finance_leases,436,USDm,K,Note 9 current finance leases
+finance_lease_imputed_interest,507,USDm,K,Note 9
+operating_leases,7126,USDm,K,Note 9 present value
+operating_lease_imputed_interest,2995,USDm,K,Note 9
+receivables,2192,USDm,K,Balance Sheet
+prior_receivables,2195,USDm,K,Balance Sheet FY2024
+fifo_inventory,9445,USDm,K,Balance Sheet
+prior_fifo_inventory,9442,USDm,K,Balance Sheet FY2024
+lifo_reserve,2553,USDm,K,Balance Sheet
+prior_lifo_reserve,2404,USDm,K,Balance Sheet FY2024
+accounts_payable,10488,USDm,K,Balance Sheet
+prior_accounts_payable,10124,USDm,K,Balance Sheet FY2024
+revolver,2750,USDm,K,Note 5
+revolver_draws,0,USDm,K,Note 5
+commercial_paper,0,USDm,K,Note 5
+revolver_loc,3,USDm,K,Note 5 letters of credit reducing capacity
+aug_revolver,2750,USDm,Q,Debt Obligations
+aug_draws,0,USDm,Q,Debt Obligations
+aug_cp,0,USDm,Q,Debt Obligations
+aug_loc,4,USDm,Q,Debt Obligations
+release_current_debt,1779,USDm,E,Table 5
+release_longterm_debt,15775,USDm,E,Table 5
+release_gross_debt,17554,USDm,E,Table 5
+release_temp_investments,3106,USDm,E,Table 5
+release_net_debt,14448,USDm,E,Table 5
+release_ebitda,8224,USDm,E,Table 5
+release_leverage,1.76,x,E,Table 5
+release_earnings,1016,USDm,E,Table 5 adjusted EBITDA bridge
+release_tax,176,USDm,E,Table 5 adjusted EBITDA bridge
+release_labor,44,USDm,E,Table 5 adjusted EBITDA bridge
+release_closures,100,USDm,E,Table 5 adjusted EBITDA bridge
+release_exec_comp,-21,USDm,E,Table 5 adjusted EBITDA bridge
+release_litigation,161,USDm,E,Table 5 adjusted EBITDA bridge
+release_opioid,-6,USDm,E,Table 5 adjusted EBITDA bridge
+release_intangibles,50,USDm,E,Table 5 adjusted EBITDA bridge
+release_severance,47,USDm,E,Table 5 adjusted EBITDA bridge
+release_other,-9,USDm,E,Table 5 adjusted EBITDA bridge
+reported_contract_ratio,1.54,x,K,MD&A liquidity and capital resources
+covenant_limit,3.50,x,A,Section 5.03(a) also confirmed in K Note 5
+ocado_cap,2600,USDm,A,Section 1.01 Net Debt aggregate cap
+ocado_site_cap,130,USDm,A,Section 1.01 Excluded Ocado CFC Amount cap per site
+oct_2032_notes,650,USDm,O,Item 8.01 senior notes 5.800%
+oct_2036_notes,850,USDm,O,Item 8.01 senior notes 6.200%
+repurchases,2699,USDm,K,Statements of Cash Flows
+debt_issuance,43,USDm,K,Statements of Cash Flows
+aug_cash,1676,USDm,Q,Statements of Cash Flows ending cash and temporary cash investments
+aug_cfo_ytd,3085,USDm,Q,Statements of Cash Flows two quarters ended August 15
+prior_aug_cfo_ytd,3688,USDm,Q,Statements of Cash Flows two quarters ended August 16
+aug_ppe_ytd,2437,USDm,Q,Statements of Cash Flows two quarters ended August 15
+prior_aug_ppe_ytd,1968,USDm,Q,Statements of Cash Flows two quarters ended August 16
+sales,147642,USDm,K,Consolidated Statements of Operations FY2025

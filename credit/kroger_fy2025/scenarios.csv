@@ -1,0 +1,5 @@
+case,usable_cash,accessible_revolver,minimum_cash,revenue_change,margin_change_pp,wc_use,capex,dividends,refinance,refinance_coupon,draw_coupon
+Base,2000,2747,750,0.02,0,0,3855,885,1250,0.06,0.06
+Moderate downside,1500,1800,750,-0.02,-0.45,350,3855,885,750,0.075,0.075
+Severe downside,1000,400,750,-0.06,-1.25,900,3855,0,0,0.09,0.09
+No refinancing,2000,2747,750,0.02,0,0,3855,885,0,0,0.06
