@@ -4,6 +4,7 @@ from pathlib import Path
 import pandas as pd
 import streamlit as st
 
+from bank_risk_evidence import JPM, JPM_FACTS, PEERS, conditional_cet1
 from report_pdf import build_research_pdf
 
 REPORT_END = "2026-09-30"
@@ -42,7 +43,7 @@ def earnings_sensitivity(managed_revenue, expense, provision, nii, *, nii_declin
             "Earnings proxy after provisions (USDm)": pre_provision - provision - extra_provision}
 
 
-def render_bank_risk(table_md):
+def render_bank_risk(table_md, *, preview=False):
     st.subheader("Bank Risk Intelligence · JPMorgan Chase & Co.")
     st.caption("Consolidated bank holding company · Q3 2026 earnings exhibit filed 13 October 2026 · unaudited")
     data, sources = jpm_case(FILING_DATE)
@@ -51,8 +52,54 @@ def render_bank_risk(table_md):
     st.write("The managed efficiency ratio rose because noninterest expense grew faster than managed revenue. "
              "Pre-provision earnings still rose in dollars, and lower provisions supported reported earnings. "
              "Loan and deposit growth help frame funding demand. Growth rates alone cannot establish the deposit mix or liquidity.")
-    st.info("The CET1 figure is an issuer-estimated standardized holding-company ratio. "
-            "Subsidiary capital, applicable capital headroom, funding mix and liquidity ratios are unavailable in this extract.")
+    st.info("The earnings exhibit contains a preliminary 13.9% CET1 estimate. The later 10-Q reports 14.0%. "
+            "Both refer to the holding company. The bank subsidiary's LCR is identified separately.")
+    evidence = pd.DataFrame(JPM_FACTS, columns=["Area", "Reported measure", "Value", "Unit", "Filing section"])
+    evidence["SEC filing"] = JPM
+    derived = pd.DataFrame([
+        ("Loan-to-deposit ratio", 1584641 / 2780793 * 100),
+        ("Noninterest-bearing share of deposits", (636070 + 39945) / 2780793 * 100),
+        ("Standardized CET1 headroom vs filed requirement (pp)", 14.0 - 11.5),
+    ], columns=["Calculated measure", "Value"]).round(2)
+    cols = {"SEC filing": st.column_config.LinkColumn("Form 10-Q")}
+    with st.expander("Asset quality, funding and regulatory capital", expanded=True):
+        st.dataframe(evidence, hide_index=True, column_config=cols)
+        st.dataframe(derived, hide_index=True)
+        st.write("Card balances make up a minority of retained loans but account for a majority of the retained-loan allowance. "
+                 "The allowance is a balance-sheet estimate. Provisions add to it, charge-offs consume it, and other movements may affect it. "
+                 "The filed LCR uses regulatory outflows and eligible liquid assets at the indicated entity.")
+        st.caption("Review transferability and borrowing haircuts before treating liquid assets as available cash.")
+    peer = pd.DataFrame(PEERS, columns=["Holding company", "Standardized CET1 (%)", "Filed CET1 requirement (%)", "SEC filing"])
+    peer["Difference to filed requirement (pp)"] = (peer.iloc[:, 1] - peer.iloc[:, 2]).round(2)
+    with st.expander("Bank peer comparison · 30 September 2026", expanded=True):
+        st.dataframe(peer, hide_index=True, column_config=cols)
+        st.caption("Common date and standardized approach. Issuer-specific requirements and risk weights differ. Missing requirements are withheld.")
+    capital_assumptions = ""
+    if not preview:
+        with st.expander("Conditional capital and liquidity sensitivity"):
+            earnings = st.number_input("Incremental after-tax earnings before distributions (USDm)", value=0.0)
+            distribution = st.number_input("Incremental distributions (USDm)", min_value=0.0)
+            adjustment = st.number_input("Net regulatory capital adjustments (USDm)", value=0.0)
+            rwa_change = st.number_input("Change in standardized RWA (USDm)", value=0.0)
+            buffer = st.number_input("Analyst-verified accessible liquidity (USDm)", min_value=0., value=None)
+            runoff_pct = st.slider("Assumed deposit runoff (%)", 0, 100, 5)
+            try:
+                capital, rwa, ratio = conditional_cet1(earnings, distribution, adjustment, rwa_change)
+            except ValueError as exc:
+                st.warning(str(exc))
+            else:
+                st.metric("Conditional standardized CET1 ratio", f"{ratio:.2f}%")
+                capital_assumptions = (f"Conditional CET1 {ratio:.2f}% · capital {capital:,.2f} USDm · RWA {rwa:,.2f} USDm. "
+                                       f"After-tax earnings {earnings:,.2f}, distributions {distribution:,.2f}, "
+                                       f"regulatory adjustments {adjustment:,.2f}, change in RWA {rwa_change:,.2f} USDm.")
+                st.caption("Enter after-tax earnings independently from the pre-tax sensitivity. No supervisory stress results are inferred.")
+            runoff = 2780793 * runoff_pct / 100
+            if buffer is not None:
+                residual = buffer - runoff
+                runoff_text = f"{runoff_pct}% of reported deposits = {runoff:,.2f} USDm. Analyst-supplied liquidity less runoff = {residual:,.2f} USDm."
+                st.write(runoff_text)
+                capital_assumptions += " " + runoff_text
+            st.caption("The runoff comparison uses only analyst-entered liquidity. It excludes regulatory risk weights, other cash flows and timing. It does not calculate a stressed LCR.")
     with st.expander("Conditional quarterly earnings sensitivity"):
         decline = st.slider("NII decline before separate funding-cost shock (%)", 0, 100, 10)
         labels = ("Other income reduction", "Additional funding cost", "Additional provision", "Additional noninterest expense")
@@ -75,9 +122,14 @@ def render_bank_risk(table_md):
               + f"\n\n## Earnings sensitivity\n\nNII reduction {decline}%. Other income, funding, provision and noninterest expense shocks "
               + ", ".join(f"{label} {value:,.2f} USDm" for label, value in zip(labels, adjustments))
               + ".\n\n" + table_md(sensitivity.round(2))
-              + f"\n\nRegulatory capital and liquidity are withheld under stress. [SEC filing]({url})")
+              + "\n\n## 10-Q funding, asset quality and capital\n\n" + table_md(evidence)
+              + "\n\n" + table_md(derived) + "\n\n## Standardized CET1 peer comparison\n\n" + table_md(peer)
+              + ("\n\n## Conditional capital and runoff\n\n" + capital_assumptions if capital_assumptions else "")
+              + f"\n\n[SEC earnings exhibit]({url}) · [SEC Form 10-Q]({JPM})")
     st.markdown(f"[JPMorgan Q3 2026 SEC earnings exhibit]({url})")
     st.download_button("Bank risk report (Markdown)", report, "ATLAS_JPM_bank_risk.md", "text/markdown")
+    st.download_button("Bank balance sheet and capital evidence (CSV)", evidence.to_csv(index=False), "ATLAS_JPM_bank_evidence.csv", "text/csv")
+    st.download_button("Bank standardized capital comparison (CSV)", peer.to_csv(index=False), "ATLAS_bank_capital_peers.csv", "text/csv")
     st.download_button("Bank risk metrics (CSV)", historical.to_csv(index=False), "ATLAS_JPM_bank_metrics.csv", "text/csv")
     try:
         pdf = build_research_pdf(report, company="JPMorgan Chase & Co.", ticker="JPM", source="SEC Q3 2026 earnings exhibit",

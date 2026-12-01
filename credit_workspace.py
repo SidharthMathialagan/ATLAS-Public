@@ -10,6 +10,7 @@ import pandas as pd
 import streamlit as st
 
 from bank_risk_workspace import render_bank_risk
+from home_depot_credit import render_home_depot
 from credit_search import render_search, render_credit_record, verified_snapshot
 from credit_reverse_ui import render_reverse
 from credit_operating import fixed_cost_projection, incremental_working_capital, revised_capex
@@ -235,20 +236,30 @@ def render_offline_cases(choice):
         period = extracted["periods"][label]
         ppe = values["Capital expenditure"]
         broader = values["Cash investment including other items"]
-        comparisons.append({"Borrower": case.split(" ·")[0], "Fiscal year end": period["end"],
-                            "Operating cash flow (USDm)": values["Operating cash flow"],
-                            "Cash PP&E (USDm)": ppe, "Investment incl. software (USDm)": broader,
-                            "Cash after disclosed investment (USDm)": values["Operating cash flow"] -
-                            (ppe if pd.notna(ppe) else broader),
+        investment = ppe if pd.notna(ppe) else broader
+        cfo, sales = values["Operating cash flow"], values["Revenue"]
+        residual = cfo - investment
+        comparisons.append({"Borrower": case.split(" ·")[0], "Fiscal year start": period["start"], "Fiscal year end": period["end"],
+                            "Revenue (USDm)": sales, "Operating cash flow (USDm)": cfo,
+                            "Investment scope": "Cash PP&E" if pd.notna(ppe) else "Capex including capitalized software",
+                            "Disclosed investment (USDm)": investment, "Cash after disclosed investment (USDm)": residual,
+                            "Operating cash / revenue (%)": cfo / sales * 100,
+                            "Investment / revenue (%)": investment / sales * 100,
+                            "Investment / operating cash (%)": investment / cfo * 100 if cfo > 0 else None,
+                            "Cash after investment / revenue (%)": residual / sales * 100,
                             "Filing": extracted["sources"]["Filing URL"].iat[0]})
     frame = pd.DataFrame(comparisons)
     st.subheader("Cash generation and reinvestment")
-    st.dataframe(frame, hide_index=True, column_config={"Filing": st.column_config.LinkColumn("Form 10-K")})
+    st.dataframe(frame.round(2), hide_index=True, column_config={"Filing": st.column_config.LinkColumn("Form 10-K")})
     st.write("Walmart and Verizon generated similar operating cash in the selected fiscal years. "
              "Walmart used a larger amount on the investment measure shown. Different fiscal dates and "
              "investment definitions limit direct comparison of the residual cash. Neither residual includes scheduled debt principal.")
     st.download_button("Download historical comparison (CSV)", frame.to_csv(index=False),
                        "ATLAS_WMT_VZ_comparison.csv", "text/csv")
+    with st.expander("Understand the Metrics · Investment burden"):
+        st.write("Investment divided by operating cash measures how much internally generated cash is reinvested. "
+                 "For example, $30m spent from $50m operating cash is 60%. "
+                 "Confirm whether investment includes software, lease-related equipment or spectrum. The resulting residual excludes scheduled principal.")
     guide("overview", "debt")
 
 
@@ -258,12 +269,22 @@ def render_credit(*, preview=False):
     if preview:
         st.info("Public Preview · Reviewed filing facts and hypothetical Kroger scenarios. Live data retrieval is disabled.")
         choice = st.selectbox("Public credit case", ["KR · Kroger", "Walmart · Historical filing",
-                                                    "Verizon · Historical filing", "Walmart and Verizon · Cash comparison"])
+                                                    "Verizon · Historical filing", "Walmart and Verizon · Cash comparison",
+                                                    "HD · Debt structure", "JPM · Bank Risk Intelligence"])
+        if choice == "HD · Debt structure":
+            render_home_depot(table_md, preview=True)
+            return
+        if choice == "JPM · Bank Risk Intelligence":
+            render_bank_risk(table_md, preview=True)
+            return
         if choice != "KR · Kroger":
             render_offline_cases(choice)
             return
     else:
-        choice = st.selectbox("Borrower", ["KR · Kroger", "UNP · Union Pacific", "Search SEC by ticker", "JPM · Bank Risk Intelligence"])
+        choice = st.selectbox("Borrower", ["KR · Kroger", "UNP · Union Pacific", "Search SEC by ticker", "JPM · Bank Risk Intelligence", "HD · Debt structure"])
+    if choice == "HD · Debt structure":
+        render_home_depot(table_md)
+        return
     if choice == "JPM · Bank Risk Intelligence":
         render_bank_risk(table_md)
         return
@@ -483,20 +504,20 @@ def render_credit(*, preview=False):
         st.caption("The severe preset already excludes discretionary refinancing. The combined case applies moderate downside with the same refinancing exclusion.")
         guide("stress")
         advanced = None
-        if not preview and st.checkbox("Compare an analyst-defined fixed-cost model", key="credit_fixed_cost"):
+        if st.checkbox("Compare an analyst-defined fixed-cost model", key="credit_fixed_cost"):
             st.caption("The conventional scenario above retains its original margin-based model. "
                        "The alternative is calibrated to reported historical revenue and EBITDA. The cost split is an analyst assumption.")
             fixed_share = st.slider("Fixed share of historical cash operating costs (%)", 0, 100, 30)
             realization = st.slider("EBITDA change carried into pre-interest cash (%)", 0, 100, 100)
-            cash_adjustment = st.number_input("Other incremental cash adjustment (USDm)", value=0.0)
+            cash_adjustment = st.number_input("Other incremental cash adjustment (USDm)", min_value=-150000.0, max_value=150000.0, value=0.0)
             candidate = {**scenario, "fixed_operating_cost_share": fixed_share / 100,
                          "ebitda_cash_realization": realization / 100, "incremental_cash_adjustment": cash_adjustment}
             with st.expander("Optional cash timing and capex adjustments"):
                 st.caption("Leave zero to retain the scenario assumptions. Enter an independent inventory and supplier purchase base if using timing sensitivities.")
-                purchase_base = st.number_input("Analyst inventory and supplier cost base (USDm)", min_value=0.0, value=0.0)
-                changes = tuple(st.number_input(label, value=0.0) for label in
+                purchase_base = st.number_input("Analyst inventory and supplier cost base (USDm)", min_value=0.0, max_value=300000.0, value=0.0)
+                changes = tuple(st.number_input(label, min_value=-365.0, max_value=365.0, value=0.0) for label in
                                 ("Additional receivable days", "Additional inventory days", "Additional payable days"))
-                more_capex = st.number_input("Additional maintenance or committed PP&E (USDm)", min_value=0.0, value=0.0)
+                more_capex = st.number_input("Additional maintenance or committed PP&E (USDm)", min_value=0.0, max_value=12000.0, value=0.0)
                 discretionary = st.number_input("Identified discretionary baseline PP&E (USDm)", min_value=0.0,
                                                 max_value=float(scenario["capex"]), value=0.0)
                 deferred = st.number_input("Discretionary PP&E deferred (USDm)", min_value=0.0,

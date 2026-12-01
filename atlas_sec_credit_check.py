@@ -23,7 +23,7 @@ def main():
     for ticker in args.tickers:
         ticker = ticker.upper()
         try:
-            data = fetch_company(ticker, email, fresh=True)
+            data = fetch_company(ticker, email, fresh=True, cutoff=args.cutoff)
             financials, label, metrics, level = credit_record({**data, "ticker": ticker}, args.cutoff)
             period = financials["periods"][label]
             print(f"{ticker} · {financials['name']} · CIK {financials['cik']} · Level {level} · {label}")
@@ -31,7 +31,7 @@ def main():
             print("Retrieval:", ", ".join(f"{k}: {v}" for k, v in data["retrieval"].items()))
             available = metrics.loc[metrics["Value"].notna(), ["Metric", "Value", "Unit", "Evidence"]]
             print(available.to_string(index=False))
-            print(financials["sources"]["Filing URL"].drop_duplicates().to_string(index=False))
+            print(financials["sources"]["Filing URL"].drop_duplicates().to_string(index=False, max_colwidth=None))
         except requests.HTTPError as exc:
             status = exc.response.status_code if exc.response is not None else None
             print(f"{ticker}: SEC HTTP {status}")

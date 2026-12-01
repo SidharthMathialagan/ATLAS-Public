@@ -362,7 +362,7 @@ if submitted:
     if sec_email:
         with st.spinner("ATLAS is retrieving SEC financial disclosures..."):
             try:
-                company_data = fetch_company(ticker, sec_email)
+                company_data = fetch_company(ticker, sec_email, cutoff=cutoff)
                 financials = apply_supplements(
                     extract_financials(company_data, cutoff),
                     BASE_DIR / "verified_financials.csv",

@@ -9,6 +9,8 @@ import streamlit as st
 
 from atlas_config import sec_contact
 from bank_financials import issuer_type
+from borrower_scenarios import funding_bridge
+from borrower_review_ui import render_borrower_operating, render_debt_review
 from credit_education import guide, search_headlines
 from financial_engine import extract_financials, fetch_company
 from financial_insights import number
@@ -58,6 +60,39 @@ TAGS = {
 }
 
 
+# Audit supplements apply only to the exact annual filing. Narrow tags keep their own scope.
+REVIEWED_INVESTMENT = (
+    (354950, "2026-02-01", "2026-03-18", "0001628280-26-019436", "Capital expenditure", 3679,
+     "Form 10-K cash capital expenditures", "https://www.sec.gov/Archives/edgar/data/354950/000035495026000092/thd2025ars.pdf"),
+    (18230, "2025-12-31", "2026-02-13", "0000018230-26-000008", "Cash investment including other items", 4286,
+     "Cash capital expenditures including equipment leased to others", "https://www.sec.gov/Archives/edgar/data/18230/000001823026000008/cat-20251231.htm"),
+    (732712, "2025-12-31", "2026-02-17", "0000732712-26-000007", "Cash investment including other items", 17011,
+     "Cash capital expenditures including capitalized software", "https://www.sec.gov/Archives/edgar/data/732712/000073271226000007/vz-20251231.htm"),
+    (1045810, "2026-01-25", "2026-02-25", "0001045810-26-000021", "Cash investment including other items", 6042,
+     "Cash PP&E and intangible purchases", "https://www.sec.gov/Archives/edgar/data/1045810/000104581026000021/nvda-20260125.htm"),
+)
+
+
+def reviewed_investment(extracted, label):
+    period = extracted["periods"][label]
+    table = extracted["table"].copy()
+    source = extracted["sources"]
+    if "Accession" not in source:
+        return extracted
+    anchor = source.loc[(source["Period"] == label) & (source["Metric"] == "Revenue"), "Accession"]
+    for cik, end, filed, accession, metric, amount, basis, url in REVIEWED_INVESTMENT:
+        if (extracted["cik"], period["end"], period["filed"]) != (cik, end, filed) or accession not in set(anchor):
+            continue
+        if metric in table and pd.notna(table.at[label, metric]):
+            continue
+        table.at[label, metric] = amount * 1e6
+        source = pd.concat([source, pd.DataFrame([{"Period": label, "Metric": metric, "Value": amount * 1e6,
+            "Unit": "USD", "Start": period["start"], "End": end, "Filed": filed, "Form": "10-K",
+            "Accession": accession, "Filing URL": url, "Source role": "Reconciled filing disclosure",
+            "Derivation": basis}])], ignore_index=True)
+    return {**extracted, "table": table, "sources": source}
+
+
 def credit_record(data, cutoff, period_end=None, *, verified=None):
     kind = issuer_type(str(data.get("ticker", "")), data)
     if kind != "Non-financial company":
@@ -66,6 +101,9 @@ def credit_record(data, cutoff, period_end=None, *, verified=None):
     table = extracted["table"]
     periods = extracted["periods"]
     label = "Annual / Latest" if "Annual / Latest" in table.index else "Quarterly / Latest"
+    if verified is None:
+        extracted = reviewed_investment(extracted, label)
+        table = extracted["table"]
     row = table.loc[label]
     annual = label.startswith("Annual")
     value = lambda key: number(row.get(key))
@@ -89,15 +127,18 @@ def credit_record(data, cutoff, period_end=None, *, verified=None):
         source = extracted["sources"]
         roles = source.loc[(source["Period"] == label) & (source["Metric"] == name), "Source role"]
         derived = roles.str.contains("YTD component").any()
-        basis = "Same-concept current FY-to-date less previous FY-to-date" if derived else "Selected SEC filing period"
-        add(name, value(name), "Calculated" if derived else "Reported", basis=basis)
+        reconciled = roles.eq("Reconciled filing disclosure").any()
+        matched = source.loc[(source["Period"] == label) & (source["Metric"] == name)]
+        basis = ("Same-concept current FY-to-date less previous FY-to-date" if derived else
+                 matched["Derivation"].iloc[-1] if reconciled else "Selected SEC filing period")
+        add(name, value(name), "Calculated" if derived else "Reconciled" if reconciled else "Reported", basis=basis)
     add("Revenue growth", value("Revenue growth (%)"), "Calculated", "%", "Comparable prior year")
     add("Operating EBITDA proxy", ebitda, "Proxy", basis="Operating income plus tagged D&A; verify its operating scope")
     add("EBITDA margin proxy", ebitda / revenue * 100 if ebitda is not None and revenue and revenue > 0 else None, "Proxy", "%")
     add("Operating cash flow less cash PP&E", cfo - capex if cfo is not None and capex is not None else None, "Calculated")
     broader = value("Cash investment including other items")
     add("Operating cash flow less broader cash investment", cfo - broader if cfo is not None and broader is not None else None,
-        "Calculated", basis="NVDA includes intangible purchases; VZ includes capitalized software")
+        "Calculated", basis="Uses the matched filing investment scope, which may include software, intangible purchases or equipment leased to others")
     ni = value("Net income")
     add("CFO / net income", cfo / ni if cfo is not None and ni and ni > 0 else None, "Calculated", "x")
     add("Current assets less current liabilities", assets - liabilities if assets is not None and liabilities is not None else None, "Calculated")
@@ -122,6 +163,12 @@ def credit_record(data, cutoff, period_end=None, *, verified=None):
         earlier = number(prior.get(name)) if prior is not None else None
         return (latest + earlier) / 2 / flow * days if latest is not None and latest >= 0 and earlier is not None and earlier >= 0 and flow and flow > 0 else None
 
+    earlier_wc = [number(prior.get(key)) for key in ("Trade receivables", "Inventory", "Trade payables")] if prior is not None else []
+    current_wc = [receivables, inventory, payables]
+    wc_change = (current_wc[0] + current_wc[1] - current_wc[2] - earlier_wc[0] - earlier_wc[1] + earlier_wc[2]
+                 if earlier_wc and all(x is not None and x >= 0 for x in current_wc + earlier_wc) else None)
+    add("Change in operating working capital", wc_change, "Calculated",
+        basis="Adjacent annual period-end operating working capital. Balance changes can include noncash effects.")
     dso = turnover_days("Trade receivables", receivables, revenue)
     dio = turnover_days("Inventory", inventory, cost)
     dpo = turnover_days("Trade payables", payables, cost)
@@ -207,7 +254,7 @@ def render_search(table_md):
                 result = verified_snapshot(ticker, cutoff, period)
                 mode = "Verified historical filing extract"
             else:
-                data = {**fetch_company(ticker, sec_contact(contact), fresh=fresh), "ticker": ticker}
+                data = {**fetch_company(ticker, sec_contact(contact), fresh=fresh, cutoff=cutoff), "ticker": ticker}
                 result = credit_record(data, cutoff, period)
                 mode = "SEC Company Facts · " + data["retrieval"]["Company Facts"]
         except requests.HTTPError as exc:
@@ -232,6 +279,8 @@ def render_credit_record(ticker, result, checked, mode, *, table_md, allow_scena
     scope = f"{label} · {period['start']} to {period['end']} · {period['form']} filed {period['filed']} · cutoff {financials['cutoff']} · {mode} · checked {checked}."
     st.subheader(f"{financials['name']} · Level {level}")
     st.caption(scope)
+    if financials.get("registrant_source"):
+        st.markdown(f"[{financials['registrant_note']}]({financials['registrant_source']})")
     st.markdown("### Key Financial Metrics")
     search_headlines(metrics)
     st.dataframe(metrics, hide_index=True, width="stretch")
@@ -243,14 +292,20 @@ def render_credit_record(ticker, result, checked, mode, *, table_md, allow_scena
         st.bar_chart(maturity, horizontal=True)
 
     cash_after = indexed["Operating cash flow less cash PP&E"]
-    if pd.isna(cash_after):
-        cash_after = indexed["Operating cash flow less broader cash investment"]
+    if ticker == "CAT" or pd.isna(cash_after):
+        broader_cash_after = indexed["Operating cash flow less broader cash investment"]
+        if pd.notna(broader_cash_after):
+            cash_after = broader_cash_after
     if pd.isna(cash_after):
         commentary = "The available filings do not establish comparable cash investment for the selected period."
     elif cash_after < 0:
         commentary = "Cash investment exceeded operating cash flow in this period. Review the source of funding and project timing."
     else:
         commentary = f"The issuer generated ${cash_after:,.0f}m after the disclosed cash investment measure. Compare that residual with scheduled principal and financing uses before assessing repayment capacity."
+    if ticker == "CAT":
+        commentary += " Consolidated cash flow includes financing operations. The standardized PP&E tag may exclude equipment leased to others; review the filing before using it as total investment."
+    elif ticker == "XOM":
+        commentary += " Commodity prices, volumes and downstream margins can move cash flow in different directions. Compare reported segment changes separately from hypothetical price sensitivity."
     if pd.isna(indexed["Gross leverage proxy"]):
         commentary += " Gross leverage is unavailable because complete nonoverlapping funded-debt components or comparable annual earnings are missing."
     st.markdown("### Financial Interpretation")
@@ -268,26 +323,29 @@ def render_credit_record(ticker, result, checked, mode, *, table_md, allow_scena
                                  value=None, key=f"manual_credit_{ticker}_{i}") for i, name in enumerate(labels)]
         if all(x is not None for x in items):
             opening, cfads, principal, interest, capacity, refi, fees, buffer = items
-            before = opening + cfads - principal - interest + refi - fees
-            draw = min(capacity, max(0, buffer - before))
-            cash = before + draw
-            ratio = f"{cfads / (principal + interest):.2f}×" if principal + interest > 0 else "Unavailable"
+            outcome = funding_bridge(opening, cfads, principal + interest, 0, capacity, refi - fees, buffer)
             detail = ", ".join(f"{name} {amount:,.2f}" for name, amount in zip(labels, items))
-            conditional = (f"Conditional single-period analyst scenario (USDm). {detail}. "
-                           f"Coverage proxy {ratio}. Draw {draw:,.2f}. Closing cash {max(0, cash):,.2f}. "
-                           f"Unmet funding {max(0, -cash):,.2f}. Buffer deficit {max(0, buffer-cash):,.2f}. "
-                           "Align the timing of all inputs. Enter interest on any assumed new borrowing in scheduled cash interest.")
+            amounts = ", ".join(f"{key} {value:,.2f}" if value is not None else f"{key} unavailable" for key, value in outcome.items())
+            conditional = (f"Conditional single-period analyst scenario (USDm). {detail}. {amounts}. "
+                           "Align all inputs to the same period and include interest on modeled borrowing.")
             st.write(conditional)
             st.caption("Coverage compares your cash before financing with scheduled interest and principal. The funding result also uses opening cash and your financing assumptions.")
             guide("stress")
         else:
             st.info("Enter all funding assumptions explicitly. A verified zero can be entered as 0.")
+    additional = ""
+    if allow_scenario:
+        review_key = f"borrower_{ticker}_{financials.get('cik', 'verified')}_{period['end']}"
+        days = (date.fromisoformat(period["end"]) - date.fromisoformat(period["start"])).days + 1
+        additional += render_borrower_operating(ticker, indexed, label.startswith("Annual"), days, table_md, review_key)
+        additional += render_debt_review(ticker, table_md, review_key)
     source = financials["sources"]
     urls = "\n\n".join(f"[SEC {r.Form} · filed {r.Filed}]({getattr(r, 'URL')})"
                        for r in source[["Form", "Filed", "Filing URL"]].drop_duplicates().rename(columns={"Filing URL":"URL"}).itertuples(index=False))
     detail = f"# ATLAS Credit\n\n## Financial Interpretation\n{scope}\n\n{commentary}\n\n## Credit metrics\n{table_md(metrics)}\n\n## Source filings\n{urls}"
     if conditional:
         detail += f"\n\n## Analyst scenario\n{conditional}"
+    detail += additional
     st.download_button("Credit report Markdown", detail, f"ATLAS_{ticker}_credit.md")
     st.download_button("Credit metrics CSV", metrics.to_csv(index=False), f"ATLAS_{ticker}_credit.csv")
     st.download_button("SEC source trail CSV", source.to_csv(index=False), f"ATLAS_{ticker}_credit_sources.csv")

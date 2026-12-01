@@ -200,7 +200,7 @@ def inject_theme() -> None:
 def sidebar_identity() -> None:
     st.markdown('''<div class="atlas-brand"><div class="atlas-logo">A</div>
         <div><div class="atlas-brand-name">ATLAS</div>
-        <div class="atlas-brand-sub">MARKETS · FINANCIALS · CREDIT<br>RESEARCH TERMINAL / 2.3.0</div></div></div>''',
+        <div class="atlas-brand-sub">MARKETS · FINANCIALS · CREDIT<br>RESEARCH TERMINAL / 2.3.1</div></div></div>''',
         unsafe_allow_html=True)
 
 

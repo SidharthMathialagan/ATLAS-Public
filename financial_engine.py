@@ -14,6 +14,12 @@ import pandas as pd
 import requests
 
 TICKERS_URL = "https://www.sec.gov/files/company_tickers.json"
+# Verified SEC successor filing. Ticker continuity does not imply identical legal borrower scope.
+XOM_SUCCESSOR_DATE = date(2026, 7, 1)
+XOM_SUCCESSOR_CIK = 2115436
+XOM_PREDECESSOR_CIK = 34088
+XOM_SUCCESSOR_FILING = ("https://www.sec.gov/Archives/edgar/data/2115436/"
+                        "000119312526291990/d71068d8k12b.htm")
 FACTS_URL = "https://data.sec.gov/api/xbrl/companyfacts/CIK{cik:010d}.json"
 
 TAGS = {
@@ -93,13 +99,19 @@ def _get_sec(url, email, *, fresh=False, provenance=None, as_html=False):
             return result
 
 
-def fetch_company(ticker, email, *, fresh=False):
+def fetch_company(ticker, email, *, fresh=False, cutoff=None):
     provenance = {}
     mapping = get_json(TICKERS_URL, email, provenance=provenance)
     entry = next((x for x in mapping.values() if x["ticker"].upper() == ticker.upper()), None)
     if entry is None:
         raise ValueError(f"{ticker} is not in the SEC ticker directory.")
     cik = int(entry["cik_str"])
+    registrant_note = None
+    if ticker.upper() == "XOM" and cik in (XOM_PREDECESSOR_CIK, XOM_SUCCESSOR_CIK):
+        before_merger = cutoff is not None and pd.Timestamp(cutoff).date() < XOM_SUCCESSOR_DATE
+        cik = XOM_PREDECESSOR_CIK if before_merger else XOM_SUCCESSOR_CIK
+        registrant_note = ("Predecessor registrant before 1 July 2026" if before_merger
+                           else "Successor holding company from 1 July 2026")
     facts_url = FACTS_URL.format(cik=cik)
     facts = dict(get_json(facts_url, email, fresh=fresh, provenance=provenance))
     if int(facts.get("cik", -1)) != cik:
@@ -111,6 +123,9 @@ def fetch_company(ticker, email, *, fresh=False):
         provenance[submissions] = "Unavailable"
     facts["retrieval"] = {"Company Facts": provenance[facts_url], "Ticker directory": provenance[TICKERS_URL],
                           "Issuer classification": provenance[submissions]}
+    if registrant_note:
+        facts["registrant_note"] = registrant_note
+        facts["registrant_source"] = XOM_SUCCESSOR_FILING
     return facts
 
 
@@ -125,6 +140,10 @@ def _duration(r):
 
 def _filing_url(cik, r):
     accn = r["accn"]
+    # The successor's Company Facts carries this predecessor filing as a YTD component.
+    # EDGAR accession prefixes are generally not a reliable substitute for filer CIK.
+    if cik == XOM_SUCCESSOR_CIK and accn == "0000034088-26-000093":
+        cik = XOM_PREDECESSOR_CIK
     # SEC archive index name retains hyphens; directory omits them.
     return (f"https://www.sec.gov/Archives/edgar/data/{cik}/"
             f"{accn.replace('-', '')}/{accn}-index.html")
@@ -302,4 +321,5 @@ def extract_financials(data, cutoff, *, additional_tags=None, additional_balance
                 if pd.notna(a) and pd.notna(b) and b > 0:
                     table.loc[curr, metric + " growth (%)"] = (a / b - 1) * 100
     return {"name": data.get("entityName", str(cik)), "cik": cik, "cutoff": cutoff, "sic": data.get("sic"),
-            "table": table, "sources": pd.DataFrame(sources), "periods": periods}
+            "table": table, "sources": pd.DataFrame(sources), "periods": periods,
+            "registrant_note": data.get("registrant_note"), "registrant_source": data.get("registrant_source")}
