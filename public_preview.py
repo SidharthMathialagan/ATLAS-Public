@@ -1,5 +1,19 @@
 """Offline public credit and Treasury preview."""
+from importlib import reload
+from inspect import signature
+
 import streamlit as st
+
+import borrower_scenarios
+
+# Streamlit Cloud can rerun this entry point while retaining prior imports.
+if not hasattr(borrower_scenarios, "integrated_refinancing"):
+    reload(borrower_scenarios)
+
+import home_depot_credit
+
+if "treasury" not in signature(home_depot_credit.render_home_depot).parameters:
+    reload(home_depot_credit)
 
 from credit_workspace import render_credit, table_md
 from treasury_cases_ui import render_treasury
