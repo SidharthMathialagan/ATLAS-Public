@@ -15,10 +15,10 @@ def current_module(name, required):
 current_module("borrower_scenarios", "integrated_refinancing")
 current_module("treasury_debt", "note_maturity_bounds")
 current_module("treasury_filing", "note_term_table_candidates")
-current_module("bank_risk_evidence", "bank_peer_deposit_rows")
+current_module("bank_risk_evidence", "bank_peer_problem_loan_rows")
 current_module("treasury_cases", "exxon_predecessor_debt")
 home_depot = current_module("home_depot_credit", "note_maturity_bounds")
-bank = current_module("bank_risk_workspace", "bank_peer_deposit_rows")
+bank = current_module("bank_risk_workspace", "bank_peer_problem_loan_rows")
 credit = import_module("credit_workspace")
 if credit.render_bank_risk is not bank.render_bank_risk:
     credit = reload(credit)
