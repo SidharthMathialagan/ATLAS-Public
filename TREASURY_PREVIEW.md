@@ -25,3 +25,13 @@ five-bank earnings, deposits, funded loan allowances and charge-off comparisons.
 Credit Intelligence retains existing cases. Local bank funding, capital and
 liquidity controls remain private. The published bank tables retain source links,
 loan scope and precision disclosures. Public Treasury cannot request SEC filings.
+
+## Preview 3
+
+Adds the Walmart FY2026 long-term debt case, three-borrower comparison,
+a selected-scenario annual cash bridge and the Caterpillar and Cat Financial
+executed facility evidence. Walmart’s maturity schedule reconciles to carrying
+value. The cash bridge is an annual arithmetic explanation. Caterpillar Inc.
+net worth is independently reconciled. Cat Financial’s reported lender ratios
+are separate observations and its conditional coverage exercise uses the
+rounded disclosed starting ratio.

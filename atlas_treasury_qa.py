@@ -149,7 +149,8 @@ class OfflineTreasuryPreviewTests(unittest.TestCase):
             self.assertIn("KR · Kroger", app.selectbox[0].options)
             app.radio[0].set_value("Treasury & Debt Intelligence").run()
             self.assertTrue(any(metric.label == "Senior note principal reviewed" for metric in app.metric))
-            for choice in ("Verizon", "Union Pacific", "Verizon and Union Pacific comparison"):
+            for choice in ("Verizon", "Union Pacific", "Verizon and Union Pacific comparison",
+                           "Walmart", "Reviewed Treasury borrowers comparison", "Caterpillar and Cat Financial covenants"):
                 next(x for x in app.selectbox if x.label == "Treasury case").set_value(choice).run()
                 self.assertFalse(app.exception)
                 self.assertFalse(any(button.label == "Find annual maturity tables" for button in app.button))
@@ -257,3 +258,38 @@ class BorrowerReverseFundingTests(unittest.TestCase):
         result = next(x.value for x in app.dataframe if "Constraint" in x.value)
         self.assertEqual(len(result), 6)
         self.assertAlmostEqual(result.iloc[3]["Passing boundary or endpoint"], 438.5416667, delta=.01)
+
+class CaterpillarCovenantTests(unittest.TestCase):
+    def test_parent_equity_reconciliation_and_subsidiary_scope(self):
+        from treasury_covenants import cat_covenant_evidence, cat_net_worth, conditional_cfsc_coverage
+
+        parent, coverage, monthly, year_end = cat_covenant_evidence()
+        self.assertEqual(parent["Independently reconciled"], 21388)
+        self.assertEqual(parent["Headroom on reported value"], 12388)
+        self.assertEqual(cat_net_worth(21318 - 1000, -70 - 1000), 21388)
+        for metric in (coverage, monthly, year_end):
+            self.assertEqual(metric["Borrower"], "Cat Financial")
+            self.assertIsNone(metric["Independently reconciled"])
+        self.assertAlmostEqual(conditional_cfsc_coverage(-20, 10), 1.53 * .8 / 1.10)
+        self.assertLess(conditional_cfsc_coverage(-20, 10), coverage["Threshold"])
+        with self.assertRaises(ValueError):
+            conditional_cfsc_coverage(0, -100)
+
+
+class WalmartTreasuryCaseTests(unittest.TestCase):
+    def test_walmart_schedule_and_funding_waterfall(self):
+        from treasury_cases import CASES, annual_funding_waterfall, evidence_rows, funding_scenarios
+
+        maturity_rows = evidence_rows("Walmart")
+        self.assertEqual(maturity_rows[0]["Period"], "2027")
+        self.assertEqual(maturity_rows[0]["Reporting date"], "2026-01-31")
+        self.assertEqual(sum(row["Reported maturity (USDm)"] for row in maturity_rows), 38166)
+        self.assertEqual(sum(value for _, value in CASES["Walmart"]["bridge"]), 38166)
+        _, half, _ = funding_scenarios("Walmart", opening=100, operating_cash=33000,
+                                       operating_reduction=1000, incremental_wc=200, investment=26642,
+                                       existing_interest=1700, other=2500, capacity=100,
+                                       coupon=6, fee=1, fraction=.5, term=5, amortize=False)
+        final_cash = annual_funding_waterfall(half)[-1]["Running balance (USDm)"]
+        expected = 100 + 33000 - 1000 - 200 - 26642 - 3542 - 1700 - 2500 + 1771 * .96 + 100
+        self.assertAlmostEqual(final_cash, expected)
+        self.assertAlmostEqual(final_cash, half["Closing cash (USDm)"] - half["Unmet funding (USDm)"])

@@ -6,6 +6,7 @@ from credit_reverse import scan
 
 CASES = {
     "Verizon": {
+        "reporting_date": "2025-12-31", "first_year": 2026, "fiscal_label": "FY2025",
         "url": "https://www.sec.gov/Archives/edgar/data/732712/000073271226000007/vz-20251231.htm",
         "note": "Note 7 · Debt; Item 7A · Market Risk; Item 7 · Liquidity",
         "carrying": 158150, "bridge": (("Maturity table total", 155817), ("Finance leases", 2511),
@@ -18,6 +19,7 @@ CASES = {
                    "Investment includes capitalized software. The portfolio-wide effective rate is not a tranche coupon.",
     },
     "Union Pacific": {
+        "reporting_date": "2025-12-31", "first_year": 2026, "fiscal_label": "FY2025",
         "url": "https://www.sec.gov/Archives/edgar/data/100885/000010088526000037/unp-20251231.htm",
         "note": "Note 14 · Debt; Item 7 · Liquidity",
         "carrying": 31814, "bridge": (("Contractual principal", 33492),
@@ -29,19 +31,36 @@ CASES = {
                    "had up to $600m undrawn subject to restrictions. Cash investment includes $311m of lease buyouts. "
                    "This historical case does not incorporate the proposed Norfolk Southern acquisition.",
     },
+    "Walmart": {
+        "reporting_date": "2026-01-31", "first_year": 2027, "fiscal_label": "FY2026",
+        "url": "https://www.sec.gov/Archives/edgar/data/104169/000010416926000055/wmt-20260131.htm",
+        "note": "Notes 4–5 · Borrowings; Item 7 · Liquidity; Item 7A · Market Risk",
+        "carrying": 38166, "bridge": (("Current long-term debt", 3542), ("Noncurrent long-term debt", 34624)),
+        "maturities": (3542, 3237, 3389, 2143, 2600, 23255),
+        "scope": "Issuer annual long-term debt schedule ties to carrying value. Short-term borrowings and leases are separate.",
+        "sales": 706413, "ebit": 29825, "da": 14203, "cfo": 41565, "investment": 26642,
+        "revolver": 15000, "rate_shock": 100,
+        "comment": "The $15bn undrawn U.S. lines support commercial paper. Reported short-term borrowings were $6.6bn. "
+                   "Item 7A reports 27% variable exposure after commercial paper and swaps, with about $100m annual "
+                   "interest sensitivity at 100 bp. The figure is an issuer estimate. The operating illustration "
+                   "uses cash-flow-statement D&A in its EBITDA proxy.",
+    },
 }
-BUCKETS = ("2026", "2027", "2028", "2029", "2030", "Thereafter")
+
+
+def maturity_buckets(first_year):
+    return (*map(str, range(first_year, first_year + 5)), "Thereafter")
 
 
 def evidence_rows(name):
     case = CASES[name]
-    return [{"Period": bucket, "Reported maturity (USDm)": amount, "Reporting date": "2025-12-31",
+    return [{"Period": bucket, "Reported maturity (USDm)": amount, "Reporting date": case["reporting_date"],
              "Source section": case["note"], "Source": case["url"], "Evidence": "Reviewed filing"}
-            for bucket, amount in zip(BUCKETS, case["maturities"], strict=True)]
+            for bucket, amount in zip(maturity_buckets(case["first_year"]), case["maturities"], strict=True)]
 
 
-def comparison():
-    return [{"Borrower": name, "Debt carrying value (USDm)": case["carrying"],
+def comparison(names=("Verizon", "Union Pacific")):
+    return [{"Borrower": name, "Reporting date": case["reporting_date"], "Debt carrying value (USDm)": case["carrying"],
              "Reported maturity total (USDm)": sum(case["maturities"]),
              "First-year maturities (USDm)": case["maturities"][0],
              "First-year share (%)": 100 * case["maturities"][0] / sum(case["maturities"]),
@@ -49,7 +68,7 @@ def comparison():
              "Reported undrawn revolver (USDm)": case["revolver"],
              "Reported annual interest increase at +100 bp (USDm)": case["rate_shock"],
              "Maturity scope": case["scope"], "Source": case["url"]}
-            for name, case in CASES.items()]
+            for name in names for case in (CASES[name],)]
 
 
 def funding_scenarios(name, *, opening, operating_cash, operating_reduction, incremental_wc, investment,
@@ -67,7 +86,10 @@ def funding_scenarios(name, *, opening, operating_cash, operating_reduction, inc
         # The old coupon for an aggregate maturity bucket is unsupported.
         for key in ("Old annual interest run rate (USDm)", "Annual interest change (USDm)"):
             del row[key]
-        cases.append({"Replacement assumption": label, **row, **{
+        cases.append({"Replacement assumption": label, "Pre-interest operating cash (USDm)": operating_cash,
+                      "Operating cash reduction (USDm)": operating_reduction,
+                      "Incremental working-capital use (USDm)": incremental_wc,
+                      "Cash investment (USDm)": investment, **row, **{
             f"Replacement principal due in year {year} after transition (USDm)": principal
             for year, principal in enumerate(repayments, 1)
         }})
@@ -166,3 +188,27 @@ def reverse_borrower_funding(name, scenario_row, *, capacity, coupon, fee, fract
                          "Passing boundary or endpoint": None if passing is None else start + direction * passing,
                          **outcome})
     return findings
+
+def annual_funding_waterfall(scenario):
+    """Signed cash movements from the displayed scenario, before the nonnegative cash display floor."""
+    flows = (
+        ("Opening usable cash", scenario["Opening usable cash (USDm)"]),
+        ("Pre-interest operating cash", scenario["Pre-interest operating cash (USDm)"]),
+        ("Operating cash reduction", -scenario["Operating cash reduction (USDm)"]),
+        ("Additional working capital", -scenario["Incremental working-capital use (USDm)"]),
+        ("Cash investment", -scenario["Cash investment (USDm)"]),
+        ("Existing principal within scope", -scenario["Existing principal due within selected service (USDm)"]),
+        ("Existing interest within scope", scenario["Existing principal due within selected service (USDm)"]
+         - scenario["Selected existing debt service (USDm)"]),
+        ("Other cash uses", -scenario["Other cash uses (USDm)"]),
+        ("Gross replacement proceeds", scenario["Replacement principal (USDm)"]),
+        ("Upfront financing fee", -scenario["One-time financing fee (USDm)"]),
+        ("Transition-year replacement interest", -scenario["Replacement interest in transition (USDm)"]),
+        ("Accessible financing drawn", scenario["Draw (USDm)"]),
+    )
+    rows = []
+    running = 0
+    for item, amount in flows:
+        running += amount
+        rows.append({"Cash movement": item, "Change (USDm)": amount, "Running balance (USDm)": running})
+    return rows

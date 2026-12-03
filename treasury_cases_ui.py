@@ -8,28 +8,73 @@ from financial_engine import get_filing_html
 from treasury_filing import annual_maturity_candidates, financing_table_candidates
 
 from home_depot_credit import render_home_depot
+from treasury_covenants import (
+    CAT_AGREEMENT, CAT_EQUITY, CAT_FILING, CAT_NET_WORTH_FLOOR, CAT_PENSION_AOCI,
+    CFSC_COVERAGE_FLOOR, cat_covenant_evidence, cat_net_worth, conditional_cfsc_coverage, covenant_headroom,
+)
 from treasury_cases import (
-    CASES, VERIZON_FX_ISSUANCES, comparison, covenant_debt_capacity, evidence_rows, funding_scenarios,
-    operating_funding_scenarios, reverse_borrower_funding, translate_issued_principal,
+    CASES, VERIZON_FX_ISSUANCES, annual_funding_waterfall, comparison, covenant_debt_capacity, evidence_rows, funding_scenarios,
+    maturity_buckets, operating_funding_scenarios, reverse_borrower_funding, translate_issued_principal,
 )
 
 
+def render_cat_covenants():
+    st.subheader("Caterpillar and Cat Financial · facility covenants")
+    st.caption("31 December 2025 · separate borrower perimeters · USD millions unless stated")
+    evidence = pd.DataFrame(cat_covenant_evidence())
+    st.dataframe(evidence.round(3), hide_index=True, column_config={
+        "Executed agreement": st.column_config.LinkColumn(), "Issuer filing": st.column_config.LinkColumn(),
+    })
+    st.write("The parent net worth bridge subtracts signed pension and postretirement AOCI from filed equity. "
+             "$21,318m minus negative $70m equals $21,388m, matching the issuer figure. "
+             "Cat Financial’s ratios are reported observations. The lender numerator and six month-end "
+             "balances have not been independently recreated.")
+    st.markdown(f"[Executed five-year agreement §§5.03–5.04]({CAT_AGREEMENT}) · [2025 Form 10-K]({CAT_FILING})")
+    with st.expander("Conditional maintenance covenant sensitivity"):
+        equity_change = st.number_input("Change in Caterpillar shareholders’ equity (USDm)", value=0.)
+        pension_change = st.number_input("Change in excluded pension AOCI (USDm)", value=0.)
+        value = cat_net_worth(CAT_EQUITY + equity_change, CAT_PENSION_AOCI + pension_change)
+        cfsc_profit = st.number_input("Change in Cat Financial covenant coverage numerator (%)", -100., 100., 0.)
+        interest = st.number_input("Change in Cat Financial covenant interest expense (%)", -99., 100., 0.)
+        coverage = conditional_cfsc_coverage(cfsc_profit, interest)
+        results = pd.DataFrame([
+            {"Borrower": "Caterpillar Inc.", "Measure": "Conditional net worth (USDm)", "Result": value,
+             "Gap to minimum": covenant_headroom(value, CAT_NET_WORTH_FLOOR, "minimum")},
+            {"Borrower": "Cat Financial", "Measure": "Conditional coverage based on reported ratio (×)",
+             "Result": coverage, "Gap to minimum": covenant_headroom(coverage, CFSC_COVERAGE_FLOOR, "minimum")},
+        ])
+        st.dataframe(results.round(3), hide_index=True)
+        st.caption("Parent net worth excludes pension AOCI even if equity moves. The subsidiary coverage scenario "
+                   "scales a rounded starting ratio and assumes its lender definition stays constant. "
+                   "Both sensitivities are illustrative and do not establish future compliance.")
+        st.download_button("Download covenant sensitivities (CSV)", results.assign(
+            Parent_equity_change_USDm=equity_change, Excluded_pension_AOCI_change_USDm=pension_change,
+            CFSC_numerator_change_pct=cfsc_profit, CFSC_interest_change_pct=interest,
+            Agreement=CAT_AGREEMENT, Filing=CAT_FILING).to_csv(index=False), "ATLAS_CAT_covenant_sensitivity.csv")
+    st.download_button("Download covenant evidence (CSV)", evidence.to_csv(index=False), "ATLAS_CAT_covenant_evidence.csv")
+
+
 def render_treasury(table_md, *, preview=False):
-    name = st.selectbox("Treasury case", ["Home Depot", *CASES, "Verizon and Union Pacific comparison"])
+    choices = ["Home Depot", "Verizon", "Union Pacific", "Verizon and Union Pacific comparison"]
+    choices.extend(("Walmart", "Reviewed Treasury borrowers comparison", "Caterpillar and Cat Financial covenants"))
+    name = st.selectbox("Treasury case", choices)
+    if name == "Caterpillar and Cat Financial covenants":
+        render_cat_covenants()
+        return
     if name == "Home Depot":
         render_home_depot(table_md, preview=preview, treasury=True)
         return
     if name not in CASES:
-        frame = pd.DataFrame(comparison())
+        frame = pd.DataFrame(comparison(tuple(CASES)) if name == "Reviewed Treasury borrowers comparison" else comparison())
         st.dataframe(frame, hide_index=True)
         st.write("Verizon’s first maturity bucket is a larger share of its disclosed repayment schedule. "
-                 "The two schedules differ in lease treatment. Read the maturity scope before comparing.")
+                 "The schedules differ in lease treatment and can cover different fiscal periods. Read each scope before comparing.")
         st.download_button("Download Treasury comparison (CSV)", frame.to_csv(index=False), "treasury_comparison.csv")
         return
     case = CASES[name]
     frame = pd.DataFrame(evidence_rows(name))
     bridge = pd.DataFrame(case["bridge"], columns=["Carrying reconciliation item", "USDm"])
-    st.subheader(f"{name} · FY2025 Treasury evidence")
+    st.subheader(f"{name} · {case['fiscal_label']} Treasury evidence")
     st.caption(case["scope"])
     st.metric("First-year maturity share", f"{100 * case['maturities'][0] / frame['Reported maturity (USDm)'].sum():.2f}%")
     st.dataframe(bridge, hide_index=True)
@@ -38,7 +83,7 @@ def render_treasury(table_md, *, preview=False):
     st.bar_chart(frame.set_index("Period")["Reported maturity (USDm)"], y_label="USD millions")
     st.dataframe(frame, hide_index=True, column_config={"Source": st.column_config.LinkColumn()})
     st.write(case["comment"])
-    st.markdown(f"[Fiscal 2025 Form 10-K · {case['note']}]({case['url']})")
+    st.markdown(f"[{case['fiscal_label']} Form 10-K · {case['note']}]({case['url']})")
     st.download_button("Download reviewed maturities (CSV)", frame.to_csv(index=False), f"{name}_maturities.csv")
     if name == "Verizon":
         with st.expander("Foreign currency issuance and swaps"):
@@ -62,6 +107,9 @@ def render_treasury(table_md, *, preview=False):
         if name == "Verizon":
             st.write("Verizon reports that its revolving facility has no financial maintenance covenant. "
                      "Other debt agreements have restrictive provisions. Review those agreements separately.")
+        elif name == "Walmart":
+            st.write("Walmart identifies a secured-debt restriction in its committed U.S. lines. "
+                     "This reviewed filing case does not establish an applicable calculation or headroom.")
         else:
             st.write("Union Pacific reports compliance with the adjusted debt-to-EBITDA maintenance test "
                      "at 31 December 2025. Its defined debt was approximately $33.5bn, against disclosed capacity of $47.7bn. "
@@ -87,8 +135,8 @@ def render_treasury(table_md, *, preview=False):
                 st.session_state.pop(state_key, None)
                 try:
                     html = get_filing_html(case["url"], sec_contact())
-                    st.session_state[state_key] = (annual_maturity_candidates(html, 2026),
-                                                   financing_table_candidates(html, 2025))
+                    st.session_state[state_key] = (annual_maturity_candidates(html, case["first_year"]),
+                                                   financing_table_candidates(html, int(case["reporting_date"][:4])))
                 except (RequestException, ValueError):
                     st.warning("SEC filing retrieval failed. Check local configuration or access and use the reviewed evidence above.")
             if state_key in st.session_state:
@@ -108,7 +156,7 @@ def render_treasury(table_md, *, preview=False):
                     selected = st.selectbox("Candidate filing table", [row["Filing table"] for row in candidates],
                                             key=f"treasury_candidate_{name}")
                     row = next(row for row in candidates if row["Filing table"] == selected)
-                    keys = [str(year) for year in range(2026, 2031)] + ["thereafter"]
+                    keys = [bucket.lower() for bucket in maturity_buckets(case["first_year"])]
                     differences = [row[key] - amount for key, amount in zip(keys, case["maturities"], strict=True)]
                     st.dataframe(pd.DataFrame({"Bucket": keys, "Candidate less reviewed (USDm)": differences}),
                                  hide_index=True)
@@ -174,11 +222,17 @@ def render_treasury(table_md, *, preview=False):
                 st.download_button("Download funding scenarios (CSV)", results.to_csv(index=False),
                                    f"{name}_funding.csv")
 
+                selected = st.selectbox(
+                    "Scenario for cash bridge and reverse tests", range(len(rows)),
+                    format_func=lambda i: " · ".join(filter(None, (
+                        rows[i].get("Operating method"), rows[i]["Replacement assumption"]))))
+                waterfall = pd.DataFrame(annual_funding_waterfall(rows[selected]))
+                st.dataframe(waterfall.round(3), hide_index=True)
+                st.caption("Running balances explain the arithmetic within the fiscal year. This is not "
+                           "a dated intra-year cash forecast. The final negative balance equals modeled unmet funding.")
+                st.download_button("Download selected cash bridge (CSV)", waterfall.to_csv(index=False),
+                                   f"{name}_cash_bridge.csv")
                 if st.checkbox("Run reverse tests on a displayed scenario", key=f"treasury_reverse_{name}"):
-                    selected = st.selectbox(
-                        "Scenario to test", range(len(rows)),
-                        format_func=lambda i: " · ".join(filter(None, (
-                            rows[i].get("Operating method"), rows[i]["Replacement assumption"]))))
                     target = st.number_input("Analytical coverage target", .01, 10., 1., key=f"cov_target_{name}")
                     upper = st.number_input("Maximum coupon to test (%)", coupon, 100., max(coupon, 20.))
                     reverse = pd.DataFrame(reverse_borrower_funding(
