@@ -72,3 +72,27 @@ class CreditReleaseChecks(TestCase):
             self.assertEqual(get_json(url, "fixture@example.invalid", fresh=True, provenance=sources)["version"], 2)
             self.assertEqual(sources[url], "Fresh SEC response")
             self.assertEqual(request.call_count, 2)
+
+    def test_public_case_routes_render_without_live_http_or_contact_input(self):
+        from streamlit.testing.v1 import AppTest
+
+        entrypoint = Path(__file__).with_name("public_preview.py")
+        with patch("requests.sessions.Session.request",
+                   side_effect=AssertionError("Public Preview attempted outbound HTTP")) as request:
+            app = AppTest.from_file(str(entrypoint), default_timeout=25).run()
+            for workspace, selector in (
+                ("Credit Intelligence", "Public credit case"),
+                ("Treasury & Debt Intelligence", "Treasury case"),
+            ):
+                next(widget for widget in app.radio
+                     if widget.label == "Public research workspace").set_value(workspace).run()
+                cases = next(widget.options for widget in app.selectbox if widget.label == selector)
+                self.assertTrue(cases)
+                for case in cases:
+                    with self.subTest(workspace=workspace, case=case):
+                        next(widget for widget in app.selectbox
+                             if widget.label == selector).set_value(case).run()
+                        self.assertFalse(app.exception)
+                        self.assertFalse(any("sec contact" in widget.label.casefold()
+                                             for widget in app.text_input))
+            request.assert_not_called()
