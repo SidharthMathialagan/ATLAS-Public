@@ -49,3 +49,49 @@ def funding_bridge(opening, cfads, service, other_uses, capacity, net_refinancin
     return {"Coverage proxy (×)": cfads / service if service > 0 else None,
             "Draw (USDm)": draw, "Closing cash (USDm)": max(0, cash),
             "Unmet funding (USDm)": max(0, -cash), "Buffer deficit (USDm)": max(0, minimum_cash - cash)}
+
+
+def refinancing_terms(*, maturing, proceeds, old_rate_pct, new_rate_pct, fee_pct):
+    """Compare annual run rates after a maturity is repaid and partially or fully replaced."""
+    values = (maturing, proceeds, old_rate_pct, new_rate_pct, fee_pct)
+    if not all(math.isfinite(value) and value >= 0 for value in values):
+        raise ValueError("Use finite nonnegative financing inputs.")
+    if proceeds > maturing or fee_pct > 100:
+        raise ValueError("Replacement principal cannot exceed maturities and fees cannot exceed proceeds.")
+    old_interest = maturing * old_rate_pct / 100
+    new_interest = proceeds * new_rate_pct / 100
+    fee = proceeds * fee_pct / 100
+    return {"Old annual interest run rate (USDm)": old_interest,
+            "New annual interest run rate (USDm)": new_interest,
+            "Annual interest change (USDm)": new_interest - old_interest,
+            "One-time financing fee (USDm)": fee,
+            "Net proceeds at issuance (USDm)": proceeds - fee,
+            "Maturity cash required after net proceeds (USDm)": maturing - proceeds + fee}
+
+
+def integrated_refinancing(*, opening, cfads, contractual_service, other_uses, capacity,
+                           minimum_cash, maturing, proceeds, old_rate_pct, new_rate_pct,
+                           fee_pct, replacement_year_fraction, term_years, equal_principal):
+    """Annual bridge with fees netted at issuance and post-transition principal scheduled separately."""
+    if (not all(math.isfinite(value) for value in
+                (opening, cfads, contractual_service, other_uses, capacity, minimum_cash, replacement_year_fraction))
+            or min(opening, other_uses, capacity, minimum_cash) < 0
+            or contractual_service < maturing or not 0 <= replacement_year_fraction <= 1
+            or not isinstance(term_years, int) or not 1 <= term_years <= 40):
+        raise ValueError("Check funding inputs, transition timing and replacement term.")
+    terms = refinancing_terms(maturing=maturing, proceeds=proceeds, old_rate_pct=old_rate_pct,
+                              new_rate_pct=new_rate_pct, fee_pct=fee_pct)
+    transition_interest = terms["New annual interest run rate (USDm)"] * replacement_year_fraction
+    service = contractual_service + transition_interest
+    net_proceeds = terms["Net proceeds at issuance (USDm)"]
+    bridge = funding_bridge(opening, cfads, service, other_uses, capacity, net_proceeds, minimum_cash)
+    repayments = tuple(proceeds / term_years if equal_principal else
+                       proceeds if year == term_years else 0.
+                       for year in range(1, term_years + 1))
+    return {**terms, "Opening usable cash (USDm)": opening, "Cash available for debt service (USDm)": cfads,
+            "Existing principal due within selected service (USDm)": maturing,
+            "Replacement principal (USDm)": proceeds, "Replacement interest in transition (USDm)": transition_interest,
+            "Selected existing debt service (USDm)": contractual_service,
+            "Total transition debt service (USDm)": service,
+            "Other cash uses (USDm)": other_uses,
+            **bridge, "Remaining accessible capacity (USDm)": capacity - bridge["Draw (USDm)"]}, repayments

@@ -1,0 +1,78 @@
+"""Bounded debt-note extraction for reviewed USD-million senior note tables."""
+import re
+from datetime import date
+
+SOURCE = "https://www.sec.gov/Archives/edgar/data/354950/000162828026019436/hd-20260201.htm"
+MONTHS = ("January February March April May June July August September October November December").split()
+ROW = re.compile(r"(\d+(?:\.\d+)?%|Floating rate) Senior notes due ([A-Za-z]+) (\d{4})")
+
+# Note 5, current outstanding tranches. Coupon, maturity month, principal, carrying.
+TERMS = """3.00 Apr26 1300 1299
+5.15 Jun26 1500 1499
+2.125 Sep26 1000 999
+4.95 Sep26 750 749
+2.875 Apr27 750 748
+2.50 Apr27 750 749
+4.875 Jun27 1000 997
+2.80 Sep27 1000 993
+0.90 Mar28 500 498
+1.50 Sep28 1000 997
+3.75 Sep28 500 498
+3.90 Dec28 1000 987
+4.90 Apr29 750 745
+2.95 Jun29 1750 1704
+4.75 Jun29 1250 1241
+2.70 Apr30 1500 1401
+3.95 Sep30 500 496
+1.375 Mar31 1250 1192
+4.85 Jun31 1000 991
+1.875 Sep31 1000 955
+3.25 Apr32 1250 1241
+4.50 Sep32 1250 1244
+4.95 Jun34 1750 1727
+4.65 Sep35 1000 993
+5.875 Dec36 3000 2901
+3.30 Apr40 1250 1111
+5.40 Sep40 500 496
+5.95 Apr41 1000 991
+4.20 Apr43 1000 953
+4.875 Feb44 1000 983
+4.40 Mar45 1000 981
+4.25 Apr46 1600 1587
+3.90 Jun47 1150 1145
+4.50 Dec48 1500 1467
+3.125 Dec49 1250 1191
+3.35 Apr50 1500 1473
+2.375 Mar51 1250 1171
+2.75 Sep51 1000 984
+3.625 Apr52 1500 1460
+4.95 Sep52 1000 981
+5.30 Jun54 1500 1467
+3.50 Sep56 1000 975
+5.40 Jun64 500 488"""
+EXACT_DAYS = {"2028-09": 15, "2030-09": 15, "2035-09": 15}
+
+
+def extract_note(label, principal, carrying):
+    """Parse a source row after the analyst verifies period, units and columns."""
+    match = ROW.fullmatch(" ".join(label.split()))
+    if not match or match[2] not in MONTHS or principal <= 0 or carrying < 0:
+        return None
+    month = date(int(match[3]), MONTHS.index(match[2]) + 1, 1).isoformat()[:7]
+    return {"Instrument": label, "Contractual rate": "Floating" if match[1] == "Floating rate" else "Fixed",
+            "Coupon (%)": None if match[1] == "Floating rate" else float(match[1][:-1]),
+            "Maturity month": month, "Principal (USDm)": principal, "Carrying value (USDm)": carrying}
+
+
+def home_depot_notes():
+    result = []
+    for line in TERMS.splitlines():
+        coupon, maturity, principal, carrying = line.split()
+        month = next(name for name in MONTHS if name.startswith(maturity[:3]))
+        row = extract_note(f"{coupon}% Senior notes due {month} 20{maturity[3:]}", int(principal), int(carrying))
+        day = EXACT_DAYS.get(row["Maturity month"]) if coupon in ("3.75", "3.95", "4.65") else None
+        row.update({"Exact maturity date": f"{row['Maturity month']}-{day}" if day else None,
+                    "Reporting date": "2026-02-01", "Filed": "2026-03-18",
+                    "Evidence": "Reviewed · Form 10-K Note 5", "Source": SOURCE})
+        result.append(row)
+    return result

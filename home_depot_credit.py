@@ -2,7 +2,9 @@
 import pandas as pd
 import streamlit as st
 
-from borrower_scenarios import funding_bridge
+from borrower_scenarios import carrying_reconciliation, funding_bridge, integrated_refinancing, refinancing_terms
+from credit_reverse import scan
+from treasury_debt import home_depot_notes
 from report_pdf import build_research_pdf
 
 SOURCE = "https://www.sec.gov/Archives/edgar/data/354950/000035495026000092/thd2025ars.pdf"
@@ -10,6 +12,8 @@ MATURITY = (4684, 3625, 3115, 3852, 2072, 32049)
 LEASES = (391, 386, 346, 318, 294, 1856)
 SENIOR_NOTES = (("3.00% · April 2026", 1300, 1299), ("5.15% · June 2026", 1500, 1499),
                 ("2.125% · September 2026", 1000, 999), ("4.95% · September 2026", 750, 749))
+POST_SWAP_FLOATING_PRINCIPAL = 5400  # Item 7A · rounded USDm
+REFERENCE_SHOCKS_BP = (50, 100, 200, 300)
 NONLEASE_PRINCIPAL = MATURITY[0]
 SENIOR_INTEREST = 2000  # issuer rounded near-term amount, includes active swaps
 GROSS_FINANCE_LEASE = LEASES[0]
@@ -26,11 +30,25 @@ def debt_totals():
         "Contractual nonlease principal across maturity buckets (USDm)": sum(MATURITY),
         "Commercial paper (USDm, outside long-term debt)": 4464,
         "Disclosed backup facilities (USDm, backs commercial paper)": 11000,
-        "Post-swap floating principal (USDm, rounded)": 5400,
+        "Post-swap floating principal (USDm, rounded)": POST_SWAP_FLOATING_PRINCIPAL,
     }
 
 
-def render_home_depot(table_md, *, preview=False):
+def annual_floating_interest_change(shock_bp):
+    """USDm under full-year pass-through and constant post-swap principal."""
+    return POST_SWAP_FLOATING_PRINCIPAL * shock_bp / 10_000
+
+
+def reference_rate_sensitivity():
+    return pd.DataFrame({
+        "Rate increase (bp)": REFERENCE_SHOCKS_BP,
+        "Additional annual interest (USDm)": [
+            annual_floating_interest_change(shock) for shock in REFERENCE_SHOCKS_BP
+        ],
+    })
+
+
+def render_home_depot(table_md, *, preview=False, treasury=False):
     st.subheader("Home Depot · Debt structure and annual funding")
     st.caption("Fiscal 2025 Form 10-K · financial position 1 February 2026 · USD millions")
     debt = pd.DataFrame(debt_totals().items(), columns=["Reported or reconciled measure", "USDm"])
@@ -41,15 +59,43 @@ def render_home_depot(table_md, *, preview=False):
     st.dataframe(debt, hide_index=True)
     st.dataframe(short, hide_index=True)
     st.dataframe(schedule, hide_index=True)
+    if treasury or not preview:
+        notes = home_depot_notes()
+        note_frame = pd.DataFrame(notes)
+        reviewed = carrying_reconciliation(47748, notes)
+        reviewed_carrying = reviewed["Recorded carrying value (USDm)"]
+        reviewed_principal = note_frame["Principal (USDm)"].sum()
+        st.subheader("Senior note evidence")
+        st.metric("Senior note principal reviewed", f"${reviewed_principal:,.0f}m")
+        st.write(f"The reviewed tranches cover {reviewed_carrying / 51308:.2%} of long-term carrying value "
+                 f"and {reviewed_principal / sum(MATURITY):.2%} of nonlease maturity principal. "
+                 "The remaining carrying balance includes finance leases and other long-term debt. "
+                 "The portfolio weighted-average maturity requires more precise contractual dates.")
+        st.caption(f"Fiscal 2026 principal is ${MATURITY[0]:,}m, or {MATURITY[0] / sum(MATURITY):.2%} of reported nonlease principal.")
+        st.dataframe(pd.DataFrame([reviewed]), hide_index=True)
+        st.dataframe(note_frame, hide_index=True, column_config={"Source": st.column_config.LinkColumn()})
+        st.download_button("Download reviewed notes (CSV)", note_frame.to_csv(index=False),
+                           "ATLAS_HD_reviewed_notes.csv", "text/csv")
+        with st.expander("Understand the Metrics · Debt and hedge coverage"):
+            st.write("The maturity share divides the first fiscal bucket by total nonlease principal. "
+                     "For example, $10m due this year out of $100m total is a 10% concentration. "
+                     "The contractual senior notes carry fixed coupons. Item 7A separately reports about $5.4bn "
+                     "of floating exposure after swaps. The filing identifies the aggregate hedge direction "
+                     "and accounting treatment. The reviewed evidence leaves individual swap maturities and reset terms open.")
+
     st.bar_chart(schedule.set_index("Fiscal bucket")[["Nonlease principal (USDm)", "Gross finance leases (USDm)"]],
                  stack=False, y_label="USD millions")
     st.write("Senior note principal and carrying values differ by $1,052m. The note identifies discounts, premiums, issuance costs and hedge accounting as carrying adjustments. "
              "Finance leases are already included in the carrying total. Commercial paper and its backup facilities overlap as funding sources.")
     rate = st.slider("Shock to post-swap floating rates (pp)", 0., 5., 1., .25)
-    extra = 5400 * rate / 100
+    extra = annual_floating_interest_change(rate * 100)
     st.metric("Annual interest cost increase", f"${extra:,.1f}m")
     st.caption("The interest shock applies to disclosed post-swap floating principal. It assumes a full year and fixed principal. "
                "The issuer estimates roughly $54m per 1 pp. Backup facilities are disclosed commitments for the statement date.")
+    sensitivity = reference_rate_sensitivity()
+    st.dataframe(sensitivity, hide_index=True)
+    st.caption("The $5.4bn is about 11% of senior-note principal after swaps. The swap notional is tied to existing debt. "
+               "The $558m derivative liability is its reported fair value. Future refinancing rates require a separate scenario.")
     st.markdown(f"[Form 10-K · Notes 3 and 5 and Liquidity and Capital Resources]({SOURCE})")
     service = NONLEASE_PRINCIPAL + SENIOR_INTEREST + GROSS_FINANCE_LEASE + extra
     st.markdown("### Conditional annual coverage")
@@ -58,7 +104,7 @@ def render_home_depot(table_md, *, preview=False):
                "The denominator includes disclosed nonlease principal, rounded senior-note interest and gross finance lease payments. "
                "Commercial paper rollover and interest on other debt must be assessed separately. Operating lease cash is embedded in historical CFO.")
     funding = None
-    if not preview:
+    if treasury or not preview:
         with st.expander("Analyst-defined fiscal-year funding scenario"):
             labels = ["Opening usable cash", "Projected cash available before debt service", "Other cash uses including any CP repayment and interest", "Accessible financing net of CP support", "Minimum cash reserve"]
             vals = [st.number_input(f"{label} (USDm)", min_value=0. if i != 1 else None, value=None, key=f"hd_funding_{i}")
@@ -68,16 +114,108 @@ def render_home_depot(table_md, *, preview=False):
                 funding = pd.DataFrame([funding_bridge(opening, cfads, service, other, capacity, 0, reserve)])
                 st.dataframe(funding.round(2), hide_index=True)
             st.caption("No intrayear payment schedule is inferred. Check draw conditions, commercial-paper rollovers, eligible cash and omitted obligations before use.")
+    refinancing = None
+    if treasury or not preview:
+        with st.expander("Compare replacement borrowing costs"):
+            st.write("Illustration for the June 2026 notes. Replacement terms are analyst assumptions.")
+            proceeds = st.number_input("Replacement principal (USDm)", 0., 1500., 1500.)
+            replacement_rate = st.number_input("Replacement coupon (%)", 0., 100., 6.)
+            fee_rate = st.number_input("Upfront fee (% of proceeds)", 0., 100., 0.)
+            refinancing = pd.DataFrame([refinancing_terms(
+                maturing=1500, proceeds=proceeds, old_rate_pct=5.15,
+                new_rate_pct=replacement_rate, fee_pct=fee_rate,
+            )])
+            st.dataframe(refinancing.round(2), hide_index=True)
+            st.caption("Interest compares full-year run rates before and after repayment. As an example, "
+                       "$100m at 6% costs $6m per year. Partial refinancing reduces the new interest bill "
+                       "and leaves more of the maturity to fund from other sources. Fees reduce proceeds once. "
+                       "The integrated panel below uses the annual funding inputs when they are supplied.")
+    integrated = repayments = thresholds = assumptions = None
+    if refinancing is not None and funding is not None:
+        with st.expander("Integrated refinancing and annual liquidity"):
+            fraction = st.number_input("Replacement borrowing outstanding during transition (fraction of year)", 0., 1., 0.5)
+            term = st.number_input("Replacement term (annual payments starting after transition)", 1, 40, 5)
+            amortization = st.selectbox("Replacement principal schedule", ["Bullet", "Equal principal"])
+            target = st.number_input("Analytical annual coverage threshold", 0.01, 10., 1.)
+            rate_limit = st.number_input("Maximum replacement rate to test (%)", float(replacement_rate), 100.,
+                                         max(20., float(replacement_rate)))
+            assumptions = dict(opening=opening, cfads=cfads, contractual_service=service, other_uses=other,
+                               capacity=capacity, minimum_cash=reserve, maturing=1500, proceeds=proceeds,
+                               old_rate_pct=5.15, new_rate_pct=replacement_rate, fee_pct=fee_rate,
+                               replacement_year_fraction=fraction, term_years=term,
+                               equal_principal=amortization == "Equal principal")
+            def run_case(**changes):
+                return integrated_refinancing(**(assumptions | changes))
+
+            rows = []
+            for label, amount in (("Full replacement", 1500), ("Half replacement", 750),
+                                  ("No replacement", 0), ("Selected replacement", proceeds)):
+                result, future = run_case(proceeds=amount)
+                rows.append({"Scenario": label, **result})
+            integrated = pd.DataFrame(rows)
+            repayments = pd.DataFrame({"Annual payment after transition": range(1, term + 1),
+                                       "Selected replacement principal due (USDm)": future})
+            st.dataframe(integrated.round(3), hide_index=True)
+            st.dataframe(repayments.round(3), hide_index=True)
+            st.caption("Existing interest remains in the reported annual service base. New interest is coupon "
+                       "times proceeds times the assumed fraction outstanding. Fees reduce proceeds once. "
+                       "Replacement principal starts after the transition. Period-end balances cannot show an intrayear cash low.")
+
+            def coverage_clearance(increase):
+                coverage = run_case(new_rate_pct=replacement_rate + increase)[0]["Coverage proxy (×)"]
+                return None if coverage is None else coverage - target
+
+            def funding_clearance(**changes):
+                return -run_case(**changes)[0]["Unmet funding (USDm)"]
+
+            searches = (
+                ("Increase in coupon before coverage breach (pp)", coverage_clearance, rate_limit - replacement_rate),
+                ("Increase in coupon before unmet funding (pp)",
+                 lambda increase: funding_clearance(new_rate_pct=replacement_rate + increase),
+                 rate_limit - replacement_rate),
+                ("Increase in upfront fee before unmet funding (pp)",
+                 lambda increase: funding_clearance(fee_pct=fee_rate + increase), 100 - fee_rate),
+                ("Reduction in proceeds before unmet funding (USDm)",
+                 lambda reduction: funding_clearance(proceeds=proceeds - reduction), proceeds),
+                ("Reduction in opening cash before unmet funding (USDm)",
+                 lambda reduction: funding_clearance(opening=opening - reduction), opening),
+                ("Reduction in accessible financing before unmet funding (USDm)",
+                 lambda reduction: funding_clearance(capacity=capacity - reduction), capacity),
+            )
+            findings = []
+            starts = (replacement_rate, replacement_rate, fee_rate, proceeds, opening, capacity)
+            for index, ((label, check, upper), start_value) in enumerate(zip(searches, starts, strict=True)):
+                result = scan(check, upper)
+                lower = result["low"]
+                limit = None if lower is None else start_value + lower * (1 if index < 3 else -1)
+                if result["status"] == "Outside tested range" and check(upper) >= 0:
+                    limit = start_value + upper * (1 if index < 3 else -1)
+                findings.append({"Test": label, "Starting assumption": start_value,
+                                 "Tested increase or reduction": upper,
+                                 "Passing boundary or tested endpoint": limit, **result})
+            thresholds = pd.DataFrame(findings)
+            st.dataframe(thresholds, hide_index=True)
+            st.caption("A bracketed passing boundary is the last passing value found. Outside the tested range, "
+                       "the displayed endpoint is a tested value. Coverage and unmet funding are evaluated separately.")
+            st.download_button("Download integrated refinancing scenarios (CSV)", integrated.to_csv(index=False),
+                               "ATLAS_HD_integrated_refinancing.csv", "text/csv")
     with st.expander("Understand the Metrics · Principal, carrying value and rate exposure"):
         st.write("Principal is what the issuer owes at maturity. Carrying value is the accounting balance. "
                  "If $100m face value carries at $98m after costs, the maturity schedule still uses $100m. "
                  "Swap-adjusted floating principal is the more relevant base for a floating-rate sensitivity.")
     report = ("# ATLAS | Home Depot credit evidence\n\n" + table_md(debt) + "\n\n" + table_md(short)
-              + "\n\n" + table_md(schedule)
+              + "\n\n" + table_md(schedule) + "\n\n## Reference rate sensitivities\n\n" + table_md(sensitivity)
               + f"\n\nRate shock {rate:.2f} pp adds {extra:,.2f} USDm. Historical CFADS benchmark {HISTORICAL_CFADS:,} USDm "
               f"against selected annual obligations {service:,.2f} USDm. Coverage proxy {HISTORICAL_CFADS/service:.2f}×. "
               "Includes gross finance lease payments and excludes commercial paper rollovers and separately unverified interest. "
               + (f"\n\n## Analyst funding assumptions\n\n{dict(zip(labels, vals))}\n\n" + table_md(funding.round(2)) if funding is not None else "")
+              + (f"\n\n## Conditional replacement borrowing\n\n"
+                 f"Replacement principal {proceeds:,.2f} USDm at {replacement_rate:.2f}% with a {fee_rate:.2f}% upfront fee. "
+                 "Standalone annual run rates and issuance cash effects.\n\n"
+                 + table_md(refinancing.round(2)) if refinancing is not None else "")
+              + (f"\n\n## Integrated annual refinancing\n\n{assumptions}\n\n"
+                 + table_md(integrated.round(3)) + "\n\n" + table_md(repayments.round(3))
+                 + "\n\n" + table_md(thresholds) if integrated is not None else "")
               + f"\n\n[SEC Form 10-K]({SOURCE})")
     st.download_button("Home Depot credit evidence (Markdown)", report, "ATLAS_HD_debt_evidence.md", "text/markdown")
     st.download_button("Home Depot maturity schedule (CSV)", schedule.to_csv(index=False), "ATLAS_HD_maturities.csv", "text/csv")

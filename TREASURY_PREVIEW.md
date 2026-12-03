@@ -1,0 +1,18 @@
+# ATLAS Treasury Preview 2.4.0-preview.1
+
+The offline Treasury workspace offers reviewed Home Depot, Verizon and Union
+Pacific cases and a Verizon–Union Pacific maturity comparison. The Credit
+Intelligence workspace retains the approved v2.3.2 cases.
+
+Scenario inputs are illustrative. Annual balances cannot identify intrayear
+liquidity lows. New interest is charged for the selected transition-year fraction.
+Fees reduce issuance proceeds. Revolver availability and usable cash are user
+assumptions. The new borrowing principal schedule starts after transition.
+
+Verizon and Union Pacific use different finance lease perimeters. Verizon FX
+examples translate issued foreign-currency face amounts before hedging. The
+Union Pacific covenant illustration scales issuer-disclosed debt capacity, using
+rounded historical amounts, under a fixed leverage-limit assumption. This
+calculation does not independently reconstruct the contractual ratio.
+
+Live SEC and market retrieval are disabled in the hosted entry point.
