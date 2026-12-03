@@ -80,3 +80,8 @@ scenario input. Reported covenant compliance is shown without estimating headroo
 The bank funding comparison includes reported short-term borrowings and
 separately presented securities funding liabilities. The comparison preserves
 reporting boundaries and leaves unavailable separate lines blank.
+
+## Preview 10
+
+The bank research report presents balance-sheet funding and wholesale funding
+in separate tables to keep filing dates, financial amounts and links readable.

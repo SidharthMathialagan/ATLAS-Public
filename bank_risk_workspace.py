@@ -45,6 +45,13 @@ def earnings_sensitivity(managed_revenue, expense, provision, nii, *, nii_declin
             "Earnings proxy after provisions (USDm)": pre_provision - provision - extra_provision}
 
 
+def funding_report_tables(peer_funding):
+    sources = ["Holding company", "Reporting date", "SEC filing"]
+    liabilities = ["Reported long-term debt (USDm)", "Reported short-term borrowings (USDm)",
+                   "Separate securities financing line (USDm)"]
+    return peer_funding.drop(columns=liabilities), peer_funding[[*sources[:2], *liabilities, sources[2]]]
+
+
 def render_bank_risk(table_md, *, preview=False):
     st.subheader("Bank Risk Intelligence · JPMorgan Chase & Co.")
     st.caption("Consolidated bank holding company · Q3 2026 earnings exhibit filed 13 October 2026 · unaudited")
@@ -227,6 +234,7 @@ def render_bank_risk(table_md, *, preview=False):
                  "Provisions are accounting estimates of credit losses, while net charge-offs reflect loans written off after recoveries. "
                  "CET1 compares qualifying regulatory capital with risk-weighted assets. The reported ratio alone cannot tell you how a funding shock affects capital.")
     url = sources["Filing URL"].iat[0]
+    funding_overview, wholesale_funding = funding_report_tables(peer_funding)
     report = ("# ATLAS bank earnings and risk analysis\n\nJPMorgan Chase & Co. consolidated holding company · "
               "Q3 2026 unaudited earnings exhibit.\n\n" + table_md(historical.round(2))
               + f"\n\n## Earnings sensitivity\n\nNII reduction {decline}%. Other income, funding, provision and noninterest expense shocks "
@@ -246,7 +254,11 @@ def render_bank_risk(table_md, *, preview=False):
               + "\n\n## Standardized regulatory capital\n\n" + table_md(peer_capital)
               + "\n\n## Nonaccrual and nonperforming loan balances\n\n" + table_md(problem_loans)
               + "\n\n## Reported regulatory liquidity\n\n" + table_md(peer_liquidity)
-              + "\n\n## Balance-sheet funding comparison\n\n" + table_md(peer_funding)
+              + "\n\n## Balance-sheet funding comparison\n\n" + table_md(funding_overview)
+              + "\n\n## Reported wholesale funding\n\n"
+              "Securities financing uses each issuer’s separate balance-sheet line and can include "
+              "federal funds purchased. Unavailable indicates no separate comparison line.\n\n"
+              + table_md(wholesale_funding)
               + ("\n\n## Conditional deposit funding cost\n\n" + funding_assumptions if funding_assumptions else "")
               + ("\n\n## Conditional capital and runoff\n\n" + capital_assumptions if capital_assumptions else "")
               + f"\n\n[SEC earnings exhibit]({url}) · [SEC Form 10-Q]({JPM})")
