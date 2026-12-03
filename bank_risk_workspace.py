@@ -5,7 +5,7 @@ import pandas as pd
 import streamlit as st
 
 from bank_risk_evidence import (
-    JPM, JPM_FACTS, PEERS, bank_peer_capital_rows, bank_peer_deposit_rows, bank_peer_funding_rows, bank_peer_liquidity_rows, bank_peer_loan_loss_rows, bank_peer_operating_rows, bank_peer_problem_loan_rows, bank_peer_return_rows, conditional_cet1, conditional_deposit_runoff, deposit_cost_sensitivity,
+    JPM, JPM_FACTS, PEERS, bank_peer_capital_rows, bank_peer_deposit_rows, bank_peer_wholesale_funding_rows, bank_peer_liquidity_rows, bank_peer_loan_loss_rows, bank_peer_operating_rows, bank_peer_problem_loan_rows, bank_peer_return_rows, conditional_cet1, conditional_deposit_runoff, deposit_cost_sensitivity,
 )
 from report_pdf import build_research_pdf
 
@@ -128,12 +128,15 @@ def render_bank_risk(table_md, *, preview=False):
                    "Bank of America reports risk-weighted assets to the nearest billion dollars.")
         st.download_button("Download bank peer regulatory capital (CSV)", peer_capital.to_csv(index=False),
                            "ATLAS_bank_peer_capital.csv", "text/csv")
-    peer_funding = pd.DataFrame(bank_peer_funding_rows())
+    peer_funding = pd.DataFrame(bank_peer_wholesale_funding_rows())
     with st.expander("Bank peer balance-sheet funding · 30 September 2026"):
         st.dataframe(peer_funding, hide_index=True, column_config=cols)
         st.caption("Loans divided by deposits shows how large the loan book is relative to deposit funding. "
-                   "Compare it alongside other assets and funding sources. Long-term debt captures one "
-                   "part of wholesale funding. Investment scope varies by bank and reported securities "
+                   "Compare it alongside short-term borrowings and long-term debt. Securities financing uses "
+                   "the issuer’s separate balance-sheet line where shown and can include federal funds purchased. "
+                   "A blank indicates no separate "
+                   "line in this comparison. Avoid summing wholesale funding across different perimeters. "
+                   "Investment scope varies by bank and reported securities "
                    "can include assets unavailable for immediate sale.")
         st.download_button("Download bank peer balance-sheet funding (CSV)",
                            peer_funding.to_csv(index=False), "ATLAS_bank_peer_funding.csv", "text/csv")

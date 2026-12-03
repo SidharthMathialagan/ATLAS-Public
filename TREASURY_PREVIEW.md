@@ -74,3 +74,9 @@ consumers when Streamlit updates the running preview.
 The Home Depot case explains the overlap between commercial paper and the
 backup facilities using the annual filing. Financing availability remains a
 scenario input. Reported covenant compliance is shown without estimating headroom.
+
+## Preview 9
+
+The bank funding comparison includes reported short-term borrowings and
+separately presented securities funding liabilities. The comparison preserves
+reporting boundaries and leaves unavailable separate lines blank.

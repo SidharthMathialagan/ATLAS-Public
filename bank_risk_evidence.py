@@ -249,21 +249,22 @@ def bank_peer_liquidity_rows():
 
 # Period-end consolidated loan balances before credit allowances, USDm.
 PEER_FUNDING_BALANCE_SHEET = (
-    (1584641, 821755, 460160, "Investment securities net of allowance"),
-    (1251260, 842034, 318687, "Total debt securities"),
-    (819705, 472766, 345785, "Total investments including equity securities"),
-    (1048113, 255772 + 192584, 182851, "AFS and HTM debt securities at carrying value"),
-    (415247, 153151, 51996, "Reported investment securities"),
+    (1584641, 821755, 460160, 71339, 703392, "Investment securities net of allowance"),
+    (1251260, 842034, 318687, 62230, 315418, "Total debt securities"),
+    (819705, 472766, 345785, 61518, 410174, "Total investments including equity securities"),
+    (1048113, 255772 + 192584, 182851, 38192, 220519, "AFS and HTM debt securities at carrying value"),
+    (415247, 153151, 51996, 21044, None, "Reported investment securities"),
 )
 
 
-def bank_peer_funding_rows():
+def bank_peer_wholesale_funding_rows():
     return [
         {"Holding company": name, "Reporting date": "2026-09-30",
          "Loans before credit allowance (USDm)": loans, "Reported deposits (USDm)": deposits,
          "Calculated loans / deposits (%)": round(100 * loans / deposits, 2),
-         "Reported long-term debt (USDm)": debt, "Reported securities or investments (USDm)": securities,
+         "Reported long-term debt (USDm)": debt, "Reported short-term borrowings (USDm)": short_term,
+         "Separate securities financing line (USDm)": secured, "Reported securities or investments (USDm)": securities,
          "Investment scope": scope, "SEC filing": source}
-        for (name, _, _, source), (_, _, _, _, deposits), (loans, securities, debt, scope)
+        for (name, _, _, source), (_, _, _, _, deposits), (loans, securities, debt, short_term, secured, scope)
         in zip(PEERS, PEER_OPERATIONS, PEER_FUNDING_BALANCE_SHEET, strict=True)
     ]

@@ -175,9 +175,9 @@ class BankRunoffTests(unittest.TestCase):
 
 class BankPeerFundingTests(unittest.TestCase):
     def test_funding_balances_and_same_date_ratios(self):
-        from bank_risk_evidence import bank_peer_funding_rows
+        from bank_risk_evidence import bank_peer_wholesale_funding_rows
 
-        rows = bank_peer_funding_rows()
+        rows = bank_peer_wholesale_funding_rows()
         balances = [(1584641, 2780793), (1251260, 2038758), (819705, 1505322),
                     (1048113, 1502652), (415247, 531705)]
         self.assertEqual({row["Reporting date"] for row in rows}, {"2026-09-30"})
@@ -185,3 +185,7 @@ class BankPeerFundingTests(unittest.TestCase):
                          [round(100 * loans / deposits, 2) for loans, deposits in balances])
         self.assertEqual(rows[3]["Reported securities or investments (USDm)"], 448356)
         self.assertIn("equity", rows[2]["Investment scope"])
+        self.assertEqual([r["Reported short-term borrowings (USDm)"] for r in rows],
+                         [71339, 62230, 61518, 38192, 21044])
+        self.assertEqual([r["Separate securities financing line (USDm)"] for r in rows],
+                         [703392, 315418, 410174, 220519, None])
