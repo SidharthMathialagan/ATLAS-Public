@@ -268,3 +268,24 @@ def bank_peer_wholesale_funding_rows():
         for (name, _, _, source), (_, _, _, _, deposits), (loans, securities, debt, short_term, secured, scope)
         in zip(PEERS, PEER_OPERATIONS, PEER_FUNDING_BALANCE_SHEET, strict=True)
     ]
+
+
+# Quarter-average interest-bearing balances, quarterly expense and annualized issuer rate.
+PEER_DEPOSIT_COST = (
+    (2078869, 11398, 2.18),
+    (1485388, 7605, 2.03),
+    (1323057, 9210, 2.76),
+    (1131748, 5845, 2.05),
+    (445636, 2491, 2.22),
+)
+
+
+def bank_peer_deposit_cost_rows():
+    return [
+        {"Holding company": name, "Quarter ended": "2026-09-30",
+         "Average interest-bearing deposits (USDm)": balance,
+         "Quarterly deposit interest expense (USDm)": expense,
+         "Reported annualized deposit rate (%)": rate, "SEC filing": source}
+        for (name, _, _, source), (balance, expense, rate)
+        in zip(PEERS, PEER_DEPOSIT_COST, strict=True)
+    ]

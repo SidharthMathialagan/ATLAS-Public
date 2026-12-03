@@ -84,6 +84,8 @@ class PublicBankPeerPreviewTests(unittest.TestCase):
                             for table in app.dataframe))
         self.assertTrue(any("Funded loan loss allowance (USDm)" in table.value and len(table.value) == 5
                             for table in app.dataframe))
+        self.assertTrue(any("Reported annualized deposit rate (%)" in table.value and len(table.value) == 5
+                            for table in app.dataframe))
         self.assertTrue(any("Calculated loans / deposits (%)" in table.value and len(table.value) == 5
                             for table in app.dataframe))
         self.assertTrue(any("Reported quarterly average LCR (%)" in table.value and len(table.value) == 5
@@ -189,3 +191,17 @@ class BankPeerFundingTests(unittest.TestCase):
                          [71339, 62230, 61518, 38192, 21044])
         self.assertEqual([r["Separate securities financing line (USDm)"] for r in rows],
                          [703392, 315418, 410174, 220519, None])
+
+
+class BankPeerDepositCostTests(unittest.TestCase):
+    def test_rates_reconcile_to_reported_amounts_at_quarter_precision(self):
+        from bank_risk_evidence import bank_peer_deposit_cost_rows
+
+        rows = bank_peer_deposit_cost_rows()
+        self.assertEqual({row["Quarter ended"] for row in rows}, {"2026-09-30"})
+        self.assertEqual([row["Reported annualized deposit rate (%)"] for row in rows],
+                         [2.18, 2.03, 2.76, 2.05, 2.22])
+        for row in rows:
+            approximate_rate = (row["Quarterly deposit interest expense (USDm)"]
+                                / row["Average interest-bearing deposits (USDm)"] * 365 / 92 * 100)
+            self.assertAlmostEqual(approximate_rate, row["Reported annualized deposit rate (%)"], delta=.01)

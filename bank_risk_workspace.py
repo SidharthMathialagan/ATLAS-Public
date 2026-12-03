@@ -5,7 +5,7 @@ import pandas as pd
 import streamlit as st
 
 from bank_risk_evidence import (
-    JPM, JPM_FACTS, PEERS, bank_peer_capital_rows, bank_peer_deposit_rows, bank_peer_wholesale_funding_rows, bank_peer_liquidity_rows, bank_peer_loan_loss_rows, bank_peer_operating_rows, bank_peer_problem_loan_rows, bank_peer_return_rows, conditional_cet1, conditional_deposit_runoff, deposit_cost_sensitivity,
+    JPM, JPM_FACTS, PEERS, bank_peer_capital_rows, bank_peer_deposit_cost_rows, bank_peer_deposit_rows, bank_peer_wholesale_funding_rows, bank_peer_liquidity_rows, bank_peer_loan_loss_rows, bank_peer_operating_rows, bank_peer_problem_loan_rows, bank_peer_return_rows, conditional_cet1, conditional_deposit_runoff, deposit_cost_sensitivity,
 )
 from report_pdf import build_research_pdf
 
@@ -135,6 +135,14 @@ def render_bank_risk(table_md, *, preview=False):
                    "Bank of America reports risk-weighted assets to the nearest billion dollars.")
         st.download_button("Download bank peer regulatory capital (CSV)", peer_capital.to_csv(index=False),
                            "ATLAS_bank_peer_capital.csv", "text/csv")
+    deposit_cost = pd.DataFrame(bank_peer_deposit_cost_rows())
+    with st.expander("Bank peer interest-bearing deposit costs · Q3 2026"):
+        st.dataframe(deposit_cost, hide_index=True, column_config=cols)
+        st.caption("The annualized rate uses interest-bearing deposits only. Total deposit funding cost "
+                   "also depends on the share of deposits that pay no interest. Product mix and geography "
+                   "can explain differences across banks.")
+        st.download_button("Download bank peer deposit costs (CSV)", deposit_cost.to_csv(index=False),
+                           "ATLAS_bank_peer_deposit_costs.csv", "text/csv")
     peer_funding = pd.DataFrame(bank_peer_wholesale_funding_rows())
     with st.expander("Bank peer balance-sheet funding · 30 September 2026"):
         st.dataframe(peer_funding, hide_index=True, column_config=cols)
@@ -259,6 +267,7 @@ def render_bank_risk(table_md, *, preview=False):
               "Securities financing uses each issuer’s separate balance-sheet line and can include "
               "federal funds purchased. Unavailable indicates no separate comparison line.\n\n"
               + table_md(wholesale_funding)
+              + "\n\n## Interest-bearing deposit costs\n\n" + table_md(deposit_cost)
               + ("\n\n## Conditional deposit funding cost\n\n" + funding_assumptions if funding_assumptions else "")
               + ("\n\n## Conditional capital and runoff\n\n" + capital_assumptions if capital_assumptions else "")
               + f"\n\n[SEC earnings exhibit]({url}) · [SEC Form 10-Q]({JPM})")

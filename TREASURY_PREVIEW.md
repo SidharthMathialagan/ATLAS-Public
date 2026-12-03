@@ -85,3 +85,9 @@ reporting boundaries and leaves unavailable separate lines blank.
 
 The bank research report presents balance-sheet funding and wholesale funding
 in separate tables to keep filing dates, financial amounts and links readable.
+
+## Preview 11
+
+Adds Q3 2026 reported interest-bearing deposit costs across five bank holding
+companies. The dashboard and exports preserve quarter-average balances,
+quarterly expense, issuer annualization and original filing links.
