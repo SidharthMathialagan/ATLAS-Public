@@ -62,3 +62,9 @@ Quarterly average liquidity coverage and reported stable-funding compliance keep
 their holding-company scope. Period-end loans, deposits, long-term debt and
 investments retain the issuer's reporting basis. Local bank scenario controls
 remain outside the public interface.
+
+## Preview 7
+
+PDF tables use compact clickable SEC filing links. Source destinations and
+financial results stay intact. This release also refreshes retained PDF
+consumers when Streamlit updates the running preview.

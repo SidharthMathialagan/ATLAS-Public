@@ -7,6 +7,12 @@ import re
 from atlas_report_formatter import split_sections
 
 
+def filing_table_label(value):
+    if re.fullmatch(r"https://www\.sec\.gov/Archives/[^\s()]+", value):
+        return f"[SEC filing]({value})"
+    return value
+
+
 def build_research_pdf(markdown, *, company, ticker, source, latest_session,
                        charts=None, context=None, generated_at=None, brief=False, report_title=None):
     from reportlab.graphics.shapes import Drawing, Line, Rect, String
@@ -63,8 +69,10 @@ def build_research_pdf(markdown, *, company, ticker, source, latest_session,
             weights = (.09, .15, .28, .13, .16, .19)
         else:
             weights = [1 / count] * count
-        data = [[paragraph(cell, "head" if i == 0 else "cell") for cell in row]
-                for i, row in enumerate(rows)]
+        def table_cell(cell, header):
+            return paragraph(cell, "head") if header else paragraph(filing_table_label(cell), "cell")
+
+        data = [[table_cell(cell, i == 0) for cell in row] for i, row in enumerate(rows)]
         result = LongTable(data, colWidths=[width * w for w in weights],
                            repeatRows=1, spaceBefore=4, spaceAfter=11, hAlign="LEFT")
         result.setStyle(TableStyle([
