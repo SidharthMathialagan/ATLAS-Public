@@ -5,7 +5,7 @@ import pandas as pd
 import streamlit as st
 
 from bank_risk_evidence import (
-    JPM, JPM_FACTS, PEERS, bank_peer_capital_rows, bank_peer_deposit_rows, bank_peer_loan_loss_rows, bank_peer_operating_rows, bank_peer_problem_loan_rows, bank_peer_return_rows, conditional_cet1, deposit_cost_sensitivity,
+    JPM, JPM_FACTS, PEERS, bank_peer_capital_rows, bank_peer_deposit_rows, bank_peer_funding_rows, bank_peer_liquidity_rows, bank_peer_loan_loss_rows, bank_peer_operating_rows, bank_peer_problem_loan_rows, bank_peer_return_rows, conditional_cet1, conditional_deposit_runoff, deposit_cost_sensitivity,
 )
 from report_pdf import build_research_pdf
 
@@ -128,6 +128,25 @@ def render_bank_risk(table_md, *, preview=False):
                    "Bank of America reports risk-weighted assets to the nearest billion dollars.")
         st.download_button("Download bank peer regulatory capital (CSV)", peer_capital.to_csv(index=False),
                            "ATLAS_bank_peer_capital.csv", "text/csv")
+    peer_funding = pd.DataFrame(bank_peer_funding_rows())
+    with st.expander("Bank peer balance-sheet funding · 30 September 2026"):
+        st.dataframe(peer_funding, hide_index=True, column_config=cols)
+        st.caption("Loans divided by deposits shows how large the loan book is relative to deposit funding. "
+                   "Compare it alongside other assets and funding sources. Long-term debt captures one "
+                   "part of wholesale funding. Investment scope varies by bank and reported securities "
+                   "can include assets unavailable for immediate sale.")
+        st.download_button("Download bank peer balance-sheet funding (CSV)",
+                           peer_funding.to_csv(index=False), "ATLAS_bank_peer_funding.csv", "text/csv")
+    peer_liquidity = pd.DataFrame(bank_peer_liquidity_rows())
+    with st.expander("Bank peer regulatory liquidity · Q3 2026"):
+        st.dataframe(peer_liquidity, hide_index=True, column_config=cols)
+        st.caption("The liquidity coverage ratio (LCR) compares eligible liquid assets with "
+                   "regulatory net outflows over 30 days. These figures are quarterly averages "
+                   "for holding companies. The net stable funding ratio (NSFR) covers one year. "
+                   "The reviewed quarterly filings describe compliance. A numerical NSFR "
+                   "and its buffer require a separate matched-period disclosure.")
+        st.download_button("Download bank peer regulatory liquidity (CSV)",
+                           peer_liquidity.to_csv(index=False), "ATLAS_bank_peer_liquidity.csv", "text/csv")
     capital_assumptions = ""
     if not preview:
         with st.expander("Conditional capital and liquidity sensitivity"):
@@ -136,6 +155,9 @@ def render_bank_risk(table_md, *, preview=False):
             adjustment = st.number_input("Net regulatory capital adjustments (USDm)", value=0.0)
             rwa_change = st.number_input("Change in standardized RWA (USDm)", value=0.0)
             buffer = st.number_input("Analyst-verified accessible liquidity (USDm)", min_value=0., value=None)
+            asset_value = st.number_input("Additional assets available for monetisation (USDm)",
+                                          min_value=0., value=0.)
+            haircut = st.slider("Assumed asset monetisation haircut (%)", 0, 100, 0)
             runoff_pct = st.slider("Assumed deposit runoff (%)", 0, 100, 5)
             try:
                 capital, rwa, ratio = conditional_cet1(earnings, distribution, adjustment, rwa_change)
@@ -147,13 +169,19 @@ def render_bank_risk(table_md, *, preview=False):
                                        f"After-tax earnings {earnings:,.2f}, distributions {distribution:,.2f}, "
                                        f"regulatory adjustments {adjustment:,.2f}, change in RWA {rwa_change:,.2f} USDm.")
                 st.caption("Enter after-tax earnings independently from the pre-tax sensitivity. No supervisory stress results are inferred.")
-            runoff = 2780793 * runoff_pct / 100
             if buffer is not None:
-                residual = buffer - runoff
-                runoff_text = f"{runoff_pct}% of reported deposits = {runoff:,.2f} USDm. Analyst-supplied liquidity less runoff = {residual:,.2f} USDm."
-                st.write(runoff_text)
-                capital_assumptions += " " + runoff_text
-            st.caption("The runoff comparison uses only analyst-entered liquidity. It excludes regulatory risk weights, other cash flows and timing. It does not calculate a stressed LCR.")
+                balances = {measure: value for area, measure, value, _, _ in JPM_FACTS if area == "Funding"}
+                outcome = conditional_deposit_runoff(balances["Deposits"], runoff_pct, buffer, asset_value, haircut)
+                st.dataframe(pd.DataFrame(outcome.items(), columns=["Liquidity bridge", "USDm"]).round(2),
+                             hide_index=True)
+                capital_assumptions += (f" Deposit runoff assumption {runoff_pct}%. Additional assets "
+                                        f"{asset_value:,.2f} USDm with a {haircut}% haircut. "
+                                        + " ".join(f"{name} {value:,.2f}." for name, value in outcome.items()))
+            else:
+                st.caption("Enter accessible liquidity, or enter zero to model asset proceeds alone.")
+            st.caption("Exclude the additional assets from accessible liquidity to avoid double counting. "
+                       "Use unencumbered, transferable assets only. This single-period bridge excludes "
+                       "other cash flows and regulatory weights. Regulatory LCR and NSFR require separate models.")
     funding_assumptions = ""
     modeled_cost = None
     if not preview:
@@ -214,6 +242,8 @@ def render_bank_risk(table_md, *, preview=False):
               + "\n\n## Issuer-reported margins and returns\n\n" + table_md(peer_returns)
               + "\n\n## Standardized regulatory capital\n\n" + table_md(peer_capital)
               + "\n\n## Nonaccrual and nonperforming loan balances\n\n" + table_md(problem_loans)
+              + "\n\n## Reported regulatory liquidity\n\n" + table_md(peer_liquidity)
+              + "\n\n## Balance-sheet funding comparison\n\n" + table_md(peer_funding)
               + ("\n\n## Conditional deposit funding cost\n\n" + funding_assumptions if funding_assumptions else "")
               + ("\n\n## Conditional capital and runoff\n\n" + capital_assumptions if capital_assumptions else "")
               + f"\n\n[SEC earnings exhibit]({url}) · [SEC Form 10-Q]({JPM})")

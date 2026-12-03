@@ -54,3 +54,11 @@ regulatory capital and nonaccrual or nonperforming loan balances. CSV and bank
 research exports retain the reporting scope and SEC filing links. The preview
 uses the same embedded offline cases, including the previously published bank
 deposit mix.
+
+## Preview 6
+
+Adds five-bank regulatory liquidity and balance-sheet funding comparisons.
+Quarterly average liquidity coverage and reported stable-funding compliance keep
+their holding-company scope. Period-end loans, deposits, long-term debt and
+investments retain the issuer's reporting basis. Local bank scenario controls
+remain outside the public interface.

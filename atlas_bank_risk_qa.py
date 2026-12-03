@@ -28,6 +28,15 @@ class BankRiskTests(unittest.TestCase):
         self.assertFalse(app.exception)
         self.assertTrue(any("Bank Risk Intelligence" in x.value for x in app.subheader))
         self.assertTrue(app.get("download_button"))
+        next(x for x in app.number_input if x.label == "Analyst-verified accessible liquidity (USDm)").set_value(100000.)
+        next(x for x in app.number_input if x.label == "Additional assets available for monetisation (USDm)").set_value(40000.)
+        next(x for x in app.slider if x.label == "Assumed asset monetisation haircut (%)").set_value(25)
+        app.run()
+        self.assertFalse(app.exception)
+        bridge = next(table.value for table in app.dataframe if "Liquidity bridge" in table.value)
+        values = dict(zip(bridge["Liquidity bridge"], bridge["USDm"], strict=True))
+        self.assertAlmostEqual(values["Unmet funding (USDm)"], 9039.65)
+
 
 
 class BankOperatingPeerTests(unittest.TestCase):
@@ -74,6 +83,10 @@ class PublicBankPeerPreviewTests(unittest.TestCase):
         self.assertTrue(any("Expense / revenue proxy (%)" in table.value and len(table.value) == 5
                             for table in app.dataframe))
         self.assertTrue(any("Funded loan loss allowance (USDm)" in table.value and len(table.value) == 5
+                            for table in app.dataframe))
+        self.assertTrue(any("Calculated loans / deposits (%)" in table.value and len(table.value) == 5
+                            for table in app.dataframe))
+        self.assertTrue(any("Reported quarterly average LCR (%)" in table.value and len(table.value) == 5
                             for table in app.dataframe))
         self.assertTrue(any("Disclosure basis" in table.value and len(table.value) == 5
                             for table in app.dataframe))
@@ -134,3 +147,41 @@ class BankPeerProblemLoansTests(unittest.TestCase):
         self.assertEqual(len({row["SEC filing"] for row in rows}), 5)
         self.assertIn("nonperforming", rows[1]["Disclosure basis"])
         self.assertIn("nonaccrual", rows[2]["Disclosure basis"])
+
+
+class BankPeerLiquidityTests(unittest.TestCase):
+    def test_liquidity_uses_aligned_holding_company_period_and_disclosed_precision(self):
+        from bank_risk_evidence import bank_peer_liquidity_rows
+
+        rows = bank_peer_liquidity_rows()
+        self.assertEqual({row["Quarter ended"] for row in rows}, {"2026-09-30"})
+        lcr = [row["Reported quarterly average LCR (%)"] for row in rows]
+        self.assertEqual(lcr, [round(100 * 995108 / 879872), 113, 114,
+                               round(100 * 432461 / 353567), 109.1])
+        self.assertTrue(all(row["Reported NSFR compliance"].startswith("Compliant") for row in rows))
+        self.assertNotIn("Reported NSFR (%)", rows[0])
+
+
+class BankRunoffTests(unittest.TestCase):
+    def test_asset_haircuts_and_funding_gap(self):
+        from bank_risk_evidence import conditional_deposit_runoff
+
+        self.assertEqual(conditional_deposit_runoff(1000, 5, 20, 40, 0)["Liquidity after runoff (USDm)"], 10)
+        self.assertEqual(conditional_deposit_runoff(1000, 5, 20, 40, 100)["Unmet funding (USDm)"], 30)
+        self.assertEqual(conditional_deposit_runoff(1000, 0, 0, 40, 30)["Unmet funding (USDm)"], 0)
+        with self.assertRaises(ValueError):
+            conditional_deposit_runoff(1000, 5, 20, 40, 101)
+
+
+class BankPeerFundingTests(unittest.TestCase):
+    def test_funding_balances_and_same_date_ratios(self):
+        from bank_risk_evidence import bank_peer_funding_rows
+
+        rows = bank_peer_funding_rows()
+        balances = [(1584641, 2780793), (1251260, 2038758), (819705, 1505322),
+                    (1048113, 1502652), (415247, 531705)]
+        self.assertEqual({row["Reporting date"] for row in rows}, {"2026-09-30"})
+        self.assertEqual([row["Calculated loans / deposits (%)"] for row in rows],
+                         [round(100 * loans / deposits, 2) for loans, deposits in balances])
+        self.assertEqual(rows[3]["Reported securities or investments (USDm)"], 448356)
+        self.assertIn("equity", rows[2]["Investment scope"])
