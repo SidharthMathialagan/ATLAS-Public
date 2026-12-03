@@ -75,6 +75,14 @@ class PublicBankPeerPreviewTests(unittest.TestCase):
                             for table in app.dataframe))
         self.assertTrue(any("Funded loan loss allowance (USDm)" in table.value and len(table.value) == 5
                             for table in app.dataframe))
+        self.assertTrue(any("Disclosure basis" in table.value and len(table.value) == 5
+                            for table in app.dataframe))
+        self.assertTrue(any("Reported standardized RWA (USDm)" in table.value and len(table.value) == 5
+                            for table in app.dataframe))
+        self.assertTrue(any("Reported ROTCE (%)" in table.value and len(table.value) == 5
+                            for table in app.dataframe))
+        self.assertTrue(any(x.label == "Download bank peer margins and returns (CSV)"
+                            for x in app.get("download_button")))
         self.assertFalse(any(x.label == "Use deposit funding model in earnings sensitivity" for x in app.checkbox))
 
 
@@ -86,3 +94,43 @@ class BankDepositMixEvidenceTests(unittest.TestCase):
         self.assertEqual({r["Reporting date"] for r in rows}, {"2026-09-30"})
         self.assertTrue(all(r["Unexplained deposit difference (USDm)"] == 0 for r in rows))
         self.assertAlmostEqual(rows[2]["Noninterest-bearing share (%)"], 100 * 206487 / 1505322)
+
+
+class BankPeerReturnsTests(unittest.TestCase):
+    def test_returns_retain_each_basis_and_citi_attribution(self):
+        from bank_risk_evidence import bank_peer_return_rows
+
+        rows = bank_peer_return_rows()
+        self.assertEqual(len(rows), 5)
+        self.assertEqual({row["Quarter ended"] for row in rows}, {"2026-09-30"})
+        self.assertEqual(rows[2]["Reported net income (USDm)"], 5420 - 175)
+        self.assertIn("Managed", rows[0]["Margin basis"])
+        self.assertIn("taxable-equivalent", rows[1]["Margin basis"])
+        self.assertEqual(rows[4]["Reported ROTCE (%)"], 18.5)
+
+
+class BankPeerCapitalTests(unittest.TestCase):
+    def test_reported_standardized_capital_reconciles_at_issuer_precision(self):
+        from bank_risk_evidence import bank_peer_capital_rows
+
+        rows = bank_peer_capital_rows()
+        self.assertEqual(len(rows), 5)
+        self.assertEqual(rows[1]["RWA reporting increment (USDm)"], 1000)
+        for row, decimals in zip(rows, (1, 1, 2, 2, 1), strict=True):
+            with self.subTest(bank=row["Holding company"]):
+                self.assertEqual(round(row["Calculated standardized CET1 (%)"], decimals),
+                                 row["Reported standardized CET1 (%)"])
+                self.assertLess(row["Reported CET1 capital (USDm)"], row["Reported Tier 1 capital (USDm)"])
+                self.assertLess(row["Reported Tier 1 capital (USDm)"], row["Reported total capital (USDm)"])
+
+
+class BankPeerProblemLoansTests(unittest.TestCase):
+    def test_loans_reconcile_to_components_without_foreclosed_assets(self):
+        from bank_risk_evidence import bank_peer_problem_loan_rows
+
+        rows = bank_peer_problem_loan_rows()
+        self.assertEqual([row["Loan balance (USDm)"] for row in rows],
+                         [4550 + 4966, 5649 - 86 - 19, 1732 + 1522, 7359 - 299, 1324 - 21 - 19])
+        self.assertEqual(len({row["SEC filing"] for row in rows}), 5)
+        self.assertIn("nonperforming", rows[1]["Disclosure basis"])
+        self.assertIn("nonaccrual", rows[2]["Disclosure basis"])

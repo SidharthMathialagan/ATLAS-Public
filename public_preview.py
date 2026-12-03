@@ -28,7 +28,7 @@ if treasury.render_home_depot is not home_depot.render_home_depot:
 
 st.set_page_config(page_title="ATLAS Credit Intelligence Public Preview", layout="wide")
 st.title("ATLAS")
-st.caption("Public Credit Preview · v2.4.0-preview.4")
+st.caption("Public Credit Preview · v2.4.0-preview.5")
 st.caption("Offline case manifest · Kroger, Walmart, Verizon, Home Depot, Union Pacific, Caterpillar, NVIDIA, ExxonMobil and JPMorgan. "
            "Live SEC and market-data retrieval are disabled.")
 workspace = st.radio("Public research workspace", ("Credit Intelligence", "Treasury & Debt Intelligence"),

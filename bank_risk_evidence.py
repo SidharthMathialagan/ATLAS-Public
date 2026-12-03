@@ -138,3 +138,72 @@ def bank_peer_loan_loss_rows():
         for (name, _, _, source), (allowance, chargeoffs, ratio, scope)
         in zip(PEERS, PEER_LOAN_LOSS, strict=True)
     ]
+
+
+# Q3 2026 consolidated holding-company filing disclosures. Return percentages
+# retain issuer annualization conventions and reported precision.
+PEER_REPORTED_RETURNS = (
+    (15305, 2.48, "Managed net yield on average interest-earning assets", 1.21, 17., 20.),
+    (6933, 2.16, "Fully taxable-equivalent net interest yield", .79, 9.41, 12.60),
+    (5245, 2.43, "Taxable-equivalent net interest margin", .69, 10.1, 11.5),
+    (5951, 2.43, "Taxable-equivalent net interest margin", 1.05, 13.8, 16.3),
+    (2202, 2.84, "Taxable-equivalent net interest margin", 1.25, 13.6, 18.5),
+)
+
+
+def bank_peer_return_rows():
+    return [
+        {"Holding company": name, "Quarter ended": "2026-09-30",
+         "Reported net income (USDm)": income,
+         "Reported net interest margin or yield (%)": margin, "Margin basis": basis,
+         "Reported ROA (%)": roa, "Reported common ROE (%)": roe, "Reported ROTCE (%)": rotce,
+         "SEC filing": source}
+        for (name, _, _, source), (income, margin, basis, roa, roe, rotce)
+        in zip(PEERS, PEER_REPORTED_RETURNS, strict=True)
+    ]
+
+
+# Standardized Basel III amounts in USDm. BAC publishes RWA rounded to USDb.
+PEER_STANDARDIZED_CAPITAL = (
+    (304146, 324229, 367011, 2177516, 1, "Capital Risk Management"),
+    (198407, 223370, 259252, 1821000, 1000, "Table 8"),
+    (157415, 179445, 214326, 1232261, 1, "Capital Resources"),
+    (134561, 151246, 182170, 1341319, 1, "Table 29"),
+    (55023, 62267, 72844, 508174, 1, "Table 10"),
+)
+
+
+def bank_peer_capital_rows():
+    return [
+        {"Holding company": name, "Reporting date": "2026-09-30",
+         "Reported CET1 capital (USDm)": cet1, "Reported Tier 1 capital (USDm)": tier1,
+         "Reported total capital (USDm)": total, "Reported standardized RWA (USDm)": rwa,
+         "RWA reporting increment (USDm)": precision,
+         "Reported standardized CET1 (%)": ratio,
+         "Calculated standardized CET1 (%)": round(100 * cet1 / rwa, 4),
+         "Source section": section, "SEC filing": source}
+        for (name, ratio, _, source), (cet1, tier1, total, rwa, precision, section)
+        in zip(PEERS, PEER_STANDARDIZED_CAPITAL, strict=True)
+    ]
+
+
+# Loan balances exclude foreclosed assets. Keep the lender's classification.
+PEER_PROBLEM_LOANS = (
+    (4550 + 4966, "Calculated nonaccrual loans",
+     "Consumer and wholesale disclosures. Includes wholesale held-for-sale and fair-value loans."),
+    (2610 + 2934, "Calculated nonperforming loans and leases",
+     "Consumer and commercial rollforwards, Tables 25 and 31. Excludes foreclosed properties."),
+    (1732 + 1522, "Calculated nonaccrual loans",
+     "Corporate and consumer delinquency disclosures. Excludes corporate fair-value loans."),
+    (7060, "Reported nonaccrual loans", "Table 17. Excludes $299m of foreclosed assets."),
+    (1284, "Reported nonperforming loans", "Table 6. Excludes other real estate and other assets."),
+)
+
+
+def bank_peer_problem_loan_rows():
+    return [
+        {"Holding company": name, "Reporting date": "2026-09-30", "Loan balance (USDm)": balance,
+         "Disclosure basis": basis, "Scope and reconciliation": scope, "SEC filing": source}
+        for (name, _, _, source), (balance, basis, scope)
+        in zip(PEERS, PEER_PROBLEM_LOANS, strict=True)
+    ]

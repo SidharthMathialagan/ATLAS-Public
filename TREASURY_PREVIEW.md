@@ -46,3 +46,11 @@ adds an exact period-end deposit composition reconciliation across five peers.
 
 These additions use reviewed filings and hypothetical inputs. Live filing review
 remains private, as do bank funding and regulatory scenario inputs.
+
+## Preview 5
+
+Adds five-bank Q3 2026 tables for reported profitability, standardized
+regulatory capital and nonaccrual or nonperforming loan balances. CSV and bank
+research exports retain the reporting scope and SEC filing links. The preview
+uses the same embedded offline cases, including the previously published bank
+deposit mix.

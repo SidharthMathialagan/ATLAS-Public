@@ -5,7 +5,7 @@ import pandas as pd
 import streamlit as st
 
 from bank_risk_evidence import (
-    JPM, JPM_FACTS, PEERS, bank_peer_deposit_rows, bank_peer_loan_loss_rows, bank_peer_operating_rows, conditional_cet1, deposit_cost_sensitivity,
+    JPM, JPM_FACTS, PEERS, bank_peer_capital_rows, bank_peer_deposit_rows, bank_peer_loan_loss_rows, bank_peer_operating_rows, bank_peer_problem_loan_rows, bank_peer_return_rows, conditional_cet1, deposit_cost_sensitivity,
 )
 from report_pdf import build_research_pdf
 
@@ -94,6 +94,14 @@ def render_bank_risk(table_md, *, preview=False):
                    "Loan bases, portfolio mix and reported precision differ across issuers.")
         st.download_button("Download peer loan-loss evidence (CSV)", peer_loan_loss.to_csv(index=False),
                            "ATLAS_bank_peer_loan_losses.csv", "text/csv")
+    problem_loans = pd.DataFrame(bank_peer_problem_loan_rows())
+    with st.expander("Bank peer nonaccrual and nonperforming loans · 30 September 2026"):
+        st.dataframe(problem_loans, hide_index=True, column_config=cols)
+        st.caption("Nonaccrual generally means a bank stops booking interest as it becomes due. "
+                   "The lenders use different rules for reporting problem loans. Portfolio size, "
+                   "loan mix and fair-value treatment matter when comparing these balances.")
+        st.download_button("Download bank peer problem loans (CSV)", problem_loans.to_csv(index=False),
+                           "ATLAS_bank_peer_problem_loans.csv", "text/csv")
     peer_deposits = None
     with st.expander("Bank peer deposit mix · 30 September 2026"):
         peer_deposits = pd.DataFrame(bank_peer_deposit_rows())
@@ -103,6 +111,23 @@ def render_bank_risk(table_md, *, preview=False):
                    "Mix is measured using reported deposit liabilities and excludes borrowings.")
         st.download_button("Download bank peer deposit mix (CSV)", peer_deposits.to_csv(index=False),
                            "ATLAS_bank_peer_deposit_mix.csv", "text/csv")
+    peer_returns = pd.DataFrame(bank_peer_return_rows())
+    with st.expander("Bank peer reported margins and returns · Q3 2026"):
+        st.dataframe(peer_returns, hide_index=True, column_config=cols)
+        st.caption("Issuer-reported quarterly profitability measures. Net interest margin and yield "
+                   "retain their stated managed or taxable-equivalent basis. ROTCE is a non-GAAP measure "
+                   "whose equity and earnings adjustments can differ across banks.")
+        st.download_button("Download bank peer margins and returns (CSV)", peer_returns.to_csv(index=False),
+                           "ATLAS_bank_peer_returns.csv", "text/csv")
+    peer_capital = pd.DataFrame(bank_peer_capital_rows())
+    with st.expander("Bank peer regulatory capital · 30 September 2026"):
+        st.dataframe(peer_capital, hide_index=True, column_config=cols)
+        st.caption("CET1 capital measures the highest-quality regulatory capital. Risk-weighted assets "
+                   "adjust exposures for risk. The table uses the standardized approach for all five "
+                   "holding companies. Binding regulatory constraints can use a different approach. "
+                   "Bank of America reports risk-weighted assets to the nearest billion dollars.")
+        st.download_button("Download bank peer regulatory capital (CSV)", peer_capital.to_csv(index=False),
+                           "ATLAS_bank_peer_capital.csv", "text/csv")
     capital_assumptions = ""
     if not preview:
         with st.expander("Conditional capital and liquidity sensitivity"):
@@ -186,6 +211,9 @@ def render_bank_risk(table_md, *, preview=False):
                  + table_md(peer_loan_loss.round(2)) if peer_loan_loss is not None else "")
               + ("\n\n## Period-end peer deposit mix\n\n" + table_md(peer_deposits.round(2))
                  if peer_deposits is not None else "")
+              + "\n\n## Issuer-reported margins and returns\n\n" + table_md(peer_returns)
+              + "\n\n## Standardized regulatory capital\n\n" + table_md(peer_capital)
+              + "\n\n## Nonaccrual and nonperforming loan balances\n\n" + table_md(problem_loans)
               + ("\n\n## Conditional deposit funding cost\n\n" + funding_assumptions if funding_assumptions else "")
               + ("\n\n## Conditional capital and runoff\n\n" + capital_assumptions if capital_assumptions else "")
               + f"\n\n[SEC earnings exhibit]({url}) · [SEC Form 10-Q]({JPM})")
