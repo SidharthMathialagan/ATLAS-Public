@@ -4,6 +4,30 @@ import math
 from borrower_scenarios import compare_operating_models, integrated_refinancing
 from credit_reverse import scan
 
+NVIDIA_NOTES = (
+    (2026, 3.20, .6, 1000),
+    (2028, 1.55, 2.4, 1250),
+    (2030, 2.85, 4.2, 1500),
+    (2031, 2.00, 5.4, 1250),
+    (2040, 3.50, 14.2, 1000),
+    (2050, 3.50, 24.2, 2000),
+    (2060, 3.70, 34.2, 500),
+)
+
+
+def nvidia_note_buckets():
+    explicit = tuple(sum(face for maturity, _, _, face in NVIDIA_NOTES if maturity == year)
+                     for year in range(2026, 2031))
+    return (*explicit, sum(face for maturity, _, _, face in NVIDIA_NOTES if maturity > 2030))
+
+
+def nvidia_note_summary():
+    principal = sum(face for _, _, _, face in NVIDIA_NOTES)
+    return {"Principal (USDm)": principal,
+            "Annual face-coupon run rate (USDm)": sum(face * coupon / 100 for _, coupon, _, face in NVIDIA_NOTES),
+            "Weighted reported remaining term (years)": sum(face * term for _, _, term, face in NVIDIA_NOTES) / principal}
+
+
 CASES = {
     "Verizon": {
         "reporting_date": "2025-12-31", "first_year": 2026, "fiscal_label": "FY2025",
@@ -45,6 +69,20 @@ CASES = {
                    "interest sensitivity at 100 bp. The figure is an issuer estimate. The operating illustration "
                    "uses cash-flow-statement D&A in its EBITDA proxy.",
     },
+    "NVIDIA": {
+        "reporting_date": "2026-01-25", "first_year": 2026, "fiscal_label": "FY2026",
+        "url": "https://www.sec.gov/Archives/edgar/data/1045810/000104581026000021/nvda-20260125.htm",
+        "note": "Note 11 · Debt; Item 7 · Outstanding Indebtedness",
+        "carrying": 8468, "bridge": (("Senior note face principal", 8500),
+                                      ("Unamortized discount and issuance costs", -32)),
+        "maturities": nvidia_note_buckets(),
+        "scope": "Calendar-year senior-note principal grouped from Note 11 tranches. Lease obligations are separate.",
+        "sales": 215938, "ebit": 130387, "da": 2843, "cfo": 102718, "investment": 6042,
+        "revolver": None, "rate_shock": None,
+        "comment": "The $25bn commercial-paper program is a market funding program. No commercial paper was "
+                   "outstanding at the statement date. Investment includes cash paid for property, equipment "
+                   "and intangible assets. The note covenants are described as nonfinancial.",
+    },
 }
 
 
@@ -55,7 +93,7 @@ def maturity_buckets(first_year):
 def evidence_rows(name):
     case = CASES[name]
     return [{"Period": bucket, "Reported maturity (USDm)": amount, "Reporting date": case["reporting_date"],
-             "Source section": case["note"], "Source": case["url"], "Evidence": "Reviewed filing"}
+             "Source section": case["note"], "Source": case["url"], "Evidence": "Grouped from reviewed Note 11" if name == "NVIDIA" else "Reviewed filing"}
             for bucket, amount in zip(maturity_buckets(case["first_year"]), case["maturities"], strict=True)]
 
 
@@ -212,3 +250,38 @@ def annual_funding_waterfall(scenario):
         running += amount
         rows.append({"Cash movement": item, "Change (USDm)": amount, "Running balance (USDm)": running})
     return rows
+
+
+# Note 5 carrying balances in USDm, not raw local-currency face amounts.
+WALMART_FOREIGN_DEBT_USDM = (("EUR", 1955), ("GBP", 3677), ("JPY", 388))
+WALMART_CURRENCY_SWAP_NOTIONAL_USDM = 6020
+WALMART_CURRENCY_SWAP_FAIR_VALUE_USDM = -920
+
+
+def translate_walmart_debt_proxy(shocks_pct):
+    """Apply isolated exchange changes to disclosed USD carrying amounts before hedging."""
+    rows = []
+    for currency, carrying in WALMART_FOREIGN_DEBT_USDM:
+        shock = shocks_pct[currency]
+        translated = translate_issued_principal(carrying, 1., shock)
+        rows.append({"Debt denomination": currency, "Reported carrying value (USDm)": carrying,
+                     "Currency appreciation vs USD (%)": shock,
+                     "Conditional carrying-value proxy (USDm)": translated["Shocked principal (USDm)"],
+                     "Gross change before hedging (USDm)": translated["Gross change (USDm)"]})
+    return rows
+
+
+EXXON_PREDECESSOR_FILING = "https://www.sec.gov/Archives/edgar/data/34088/000003408826000045/xom-20251231.htm"
+EXXON_TRANSITION_FILING = "https://www.sec.gov/Archives/edgar/data/34088/000003408826000093/xom-20260630.htm"
+EXXON_PREDECESSOR_NONCURRENT_FOREIGN_USDM = 7800
+
+
+def exxon_predecessor_debt():
+    """December 2025 predecessor only, with rounded debt-note currency splits."""
+    return {"Notes and loans payable (USDm)": 9296, "Long-term debt (USDm)": 34241,
+            "Reported carrying debt (USDm)": 9296 + 34241,
+            "Current maturities included in notes and loans payable (rounded USDm)": 6200,
+            "USD noncurrent debt (rounded USDm)": 26400,
+            "Foreign noncurrent debt (rounded USDm)": EXXON_PREDECESSOR_NONCURRENT_FOREIGN_USDM,
+            "Precise noncurrent carry less rounded currency split (USDm)":
+                34241 - 26400 - EXXON_PREDECESSOR_NONCURRENT_FOREIGN_USDM}

@@ -1,11 +1,13 @@
 """Private multi-borrower Treasury workspace."""
+from datetime import date
+
 import pandas as pd
 import streamlit as st
 from requests import RequestException
 
 from atlas_config import sec_contact
 from financial_engine import get_filing_html
-from treasury_filing import annual_maturity_candidates, financing_table_candidates
+from treasury_filing import annual_maturity_candidates, financing_table_candidates, note_term_table_candidates
 
 from home_depot_credit import render_home_depot
 from treasury_covenants import (
@@ -13,8 +15,10 @@ from treasury_covenants import (
     CFSC_COVERAGE_FLOOR, cat_covenant_evidence, cat_net_worth, conditional_cfsc_coverage, covenant_headroom,
 )
 from treasury_cases import (
-    CASES, VERIZON_FX_ISSUANCES, annual_funding_waterfall, comparison, covenant_debt_capacity, evidence_rows, funding_scenarios,
-    maturity_buckets, operating_funding_scenarios, reverse_borrower_funding, translate_issued_principal,
+    CASES, EXXON_PREDECESSOR_FILING, EXXON_PREDECESSOR_NONCURRENT_FOREIGN_USDM,
+    EXXON_TRANSITION_FILING, VERIZON_FX_ISSUANCES, WALMART_CURRENCY_SWAP_FAIR_VALUE_USDM,
+    WALMART_CURRENCY_SWAP_NOTIONAL_USDM, WALMART_FOREIGN_DEBT_USDM, NVIDIA_NOTES, annual_funding_waterfall, comparison, covenant_debt_capacity, evidence_rows, funding_scenarios,
+    exxon_predecessor_debt, maturity_buckets, nvidia_note_summary, operating_funding_scenarios, reverse_borrower_funding, translate_issued_principal, translate_walmart_debt_proxy,
 )
 
 
@@ -54,12 +58,45 @@ def render_cat_covenants():
     st.download_button("Download covenant evidence (CSV)", evidence.to_csv(index=False), "ATLAS_CAT_covenant_evidence.csv")
 
 
+def render_exxon_predecessor():
+    st.subheader("Exxon Mobil Corporation · predecessor Treasury evidence")
+    st.caption("31 December 2025 · SEC CIK 34088 · USD millions")
+    debt = pd.DataFrame(exxon_predecessor_debt().items(), columns=["Measure", "USDm"])
+    st.dataframe(debt, hide_index=True)
+    st.write("Current maturities are included in notes and loans payable. The noncurrent carrying value "
+             "exceeds the sum of rounded currency amounts by $41m. The July 2026 successor registrant "
+             "is outside this historical balance and no current financing capacity is inferred.")
+    maturities = pd.DataFrame({"Calendar year": [2027, 2028, 2029, 2030],
+                               "Filed debt maturities excluding finance leases (rounded USDm)": [2500, 1700, 1700, 5300]})
+    st.dataframe(maturities, hide_index=True)
+    st.caption("The filing does not provide a like-for-like full schedule in this extract. "
+               "The four disclosed years alone cannot establish a whole-portfolio maturity share.")
+    with st.expander("Foreign currency debt and net investment hedge"):
+        st.write("Note 12 identifies $3.5bn of euro debt and related accrued interest designated as "
+                 "a net investment hedge of the European business. The filing reports currency changes in AOCI "
+                 "under that method. The gross noncurrent foreign debt base below is broader than the designated hedge.")
+        shock = st.number_input("Uniform foreign-currency appreciation versus USD (%)", -99., 100., 0.)
+        change = EXXON_PREDECESSOR_NONCURRENT_FOREIGN_USDM * shock / 100
+        st.metric("Gross noncurrent debt translation (USDm)", f"{change:,.2f}")
+        st.caption("Scales the summed USD carrying equivalent under a uniform currency shock. "
+                   "This is not a cash-flow forecast and no net hedge exposure is computed.")
+    st.markdown(f"[Predecessor FY2025 Form 10-K · Note 12]({EXXON_PREDECESSOR_FILING}) · "
+                f"[Registrant transition · June 2026 Form 10-Q]({EXXON_TRANSITION_FILING})")
+    st.download_button("Download predecessor debt evidence (CSV)", debt.assign(
+        Reporting_date="2025-12-31", SEC_CIK="34088", Source=EXXON_PREDECESSOR_FILING
+    ).to_csv(index=False), "ATLAS_XOM_predecessor_debt.csv")
+
+
 def render_treasury(table_md, *, preview=False):
     choices = ["Home Depot", "Verizon", "Union Pacific", "Verizon and Union Pacific comparison"]
-    choices.extend(("Walmart", "Reviewed Treasury borrowers comparison", "Caterpillar and Cat Financial covenants"))
+    choices.extend(("Walmart", "NVIDIA", "Reviewed Treasury borrowers comparison", "Caterpillar and Cat Financial covenants",
+                    "ExxonMobil predecessor debt and FX"))
     name = st.selectbox("Treasury case", choices)
     if name == "Caterpillar and Cat Financial covenants":
         render_cat_covenants()
+        return
+    if name == "ExxonMobil predecessor debt and FX":
+        render_exxon_predecessor()
         return
     if name == "Home Depot":
         render_home_depot(table_md, preview=preview, treasury=True)
@@ -85,6 +122,39 @@ def render_treasury(table_md, *, preview=False):
     st.write(case["comment"])
     st.markdown(f"[{case['fiscal_label']} Form 10-K · {case['note']}]({case['url']})")
     st.download_button("Download reviewed maturities (CSV)", frame.to_csv(index=False), f"{name}_maturities.csv")
+    if name == "NVIDIA":
+        summary = nvidia_note_summary()
+        note_frame = pd.DataFrame(NVIDIA_NOTES, columns=["Calendar maturity year", "Fixed coupon (%)",
+                                                        "Filed expected remaining term (years)", "Face principal (USDm)"])
+        st.dataframe(note_frame, hide_index=True)
+        st.metric("Weighted reported remaining term", f"{summary['Weighted reported remaining term (years)']:.2f} years")
+        st.caption(f"Full-year face-coupon run rate is ${summary['Annual face-coupon run rate (USDm)']:,.2f}m. "
+                   "The term average weights the issuer's rounded expected terms by face principal. Calendar maturity "
+                   "years do not specify payment dates, and the run rate does not estimate maturity-year cash interest.")
+        st.download_button("Download reviewed NVIDIA senior notes (CSV)", note_frame.assign(
+            Source=case["url"]).to_csv(index=False), "ATLAS_NVDA_notes.csv")
+        if not preview:
+            with st.expander("Recheck NVIDIA Note 11 against SEC HTML"):
+                key = "nvda_note_review"
+                if st.button("Find dated outstanding notes"):
+                    st.session_state.pop(key, None)
+                    try:
+                        st.session_state[key] = note_term_table_candidates(
+                            get_filing_html(case["url"], sec_contact()), date(2026, 1, 25))
+                    except (RequestException, ValueError):
+                        st.warning("SEC filing retrieval failed. The reviewed historical notes remain available.")
+                if key in st.session_state and not st.session_state[key]:
+                    st.info("No supported dated Note 11 candidate was found.")
+                for candidate in st.session_state.get(key, []):
+                    table = candidate["Filing table"]
+                    gap = candidate["Unexplained carrying difference (USDm)"]
+                    st.write(f"Filing table {table}. Unexplained carrying difference ${gap:,}m.")
+                    reviewed = pd.DataFrame(candidate["Notes"], columns=note_frame.columns)
+                    st.dataframe(reviewed, hide_index=True)
+                    if st.checkbox("I reviewed this table against the original filing", key=f"confirm_nvda_{table}"):
+                        st.download_button("Download reviewed SEC candidates (CSV)", reviewed.assign(
+                            Source=case["url"], Evidence="Session analyst review").to_csv(index=False),
+                            "ATLAS_NVDA_live_candidate_notes.csv", key=f"export_nvda_{table}")
     if name == "Verizon":
         with st.expander("Foreign currency issuance and swaps"):
             st.write("Note 7 identifies these issued amounts. Item 7A and Note 9 report $36,074m gross "
@@ -103,10 +173,30 @@ def render_treasury(table_md, *, preview=False):
             st.caption("Illustration uses original issued principal before hedges. If EUR 100m costs $1.10 per euro, "
                        "a 10% stronger euro raises the USD equivalent by $11m. This does not establish current "
                        "outstanding face amount, net FX exposure, or accounting P&L.")
+    if name == "Walmart":
+        with st.expander("Foreign currency debt and cash-flow hedges"):
+            st.write(f"Walmart reported ${WALMART_CURRENCY_SWAP_NOTIONAL_USDM:,}m of fixed-for-fixed "
+                     f"cross-currency swap notional and a ${abs(WALMART_CURRENCY_SWAP_FAIR_VALUE_USDM):,}m "
+                     "derivative fair-value liability. Note 7 describes cash-flow hedges of certain "
+                     "foreign debt principal and interest payments.")
+            shocks = {currency: st.number_input(f"{currency} change against USD (%)", -99., 100., 0.)
+                      for currency, _ in WALMART_FOREIGN_DEBT_USDM}
+            translated = pd.DataFrame(translate_walmart_debt_proxy(shocks))
+            st.dataframe(translated.round(2), hide_index=True)
+            st.metric("Gross translating effect before hedges", f"${translated['Gross change before hedging (USDm)'].sum():,.2f}m")
+            st.caption("A positive shock means one unit of foreign currency costs more USD. The proxy scales "
+                       "reported USD carrying values and holds other valuation effects constant. "
+                       "Swap notional is a separate reference amount. Net exposure, net cash flows and hedge valuation "
+                       "require a matched instrument schedule and swap terms.")
+            st.download_button("Download gross FX translation illustration (CSV)",
+                               translated.assign(Source=case["url"]).to_csv(index=False), "ATLAS_WMT_FX.csv")
     with st.expander("Revolving facility covenant evidence"):
         if name == "Verizon":
             st.write("Verizon reports that its revolving facility has no financial maintenance covenant. "
                      "Other debt agreements have restrictive provisions. Review those agreements separately.")
+        elif name == "NVIDIA":
+            st.write("NVIDIA reports compliance with nonfinancial covenants under its outstanding notes at "
+                     "25 January 2026. This instrument perimeter has no published financial test in Note 11.")
         elif name == "Walmart":
             st.write("Walmart identifies a secured-debt restriction in its committed U.S. lines. "
                      "This reviewed filing case does not establish an applicable calculation or headroom.")

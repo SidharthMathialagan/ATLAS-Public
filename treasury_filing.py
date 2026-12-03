@@ -174,3 +174,42 @@ def senior_note_ledger_candidates(html, reporting_date):
             candidates.append({"Filing table": index, "Notes": notes, "Reported totals": totals,
                                "Unexplained differences": tuple(a - b for a, b in zip(totals, recorded, strict=True))})
     return candidates
+
+
+YEAR_NOTE = re.compile(r"(\d+(?:\.\d+)?)% Notes Due (\d{4})", re.IGNORECASE)
+
+
+def note_term_table_candidates(html, as_of):
+    """Find outstanding fixed-note term tables with a named current date and carrying controls."""
+    heading = f"{as_of:%b} {as_of.day}, {as_of.year}"
+    result = []
+    for index, rows in enumerate(filing_tables(html), 1):
+        if len(rows) < 3:
+            continue
+        header = rows[0]
+        terms = " ".join(header).lower().replace(" ", "")
+        if heading not in header or "expectedremainingterm" not in terms or "effectiveinterestrate" not in terms:
+            continue
+        if "millions" not in " ".join(rows[1]).lower():
+            continue
+        current_col = header.index(heading) + 1  # note-name column has an empty header
+        if current_col != 3:
+            continue
+        notes = []
+        for row in rows[2:]:
+            match = YEAR_NOTE.fullmatch(row[0])
+            if not match or len(row) != len(header) + 1:
+                continue
+            amount = row[current_col].replace(",", "")
+            if not amount.isdecimal() or not re.fullmatch(r"\d+(?:\.\d+)?", row[1]):
+                continue
+            notes.append((int(match[2]), float(match[1]), float(row[1]), int(amount)))
+        controls = {row[0].lower(): row[1].replace(",", "") for row in rows if len(row) == 3}
+        carrying = controls.get("net carrying amount", "")
+        costs = re.fullmatch(r"\((\d+)\)", controls.get("unamortized debt discount and issuance costs", ""))
+        if notes and carrying.isdecimal() and costs:
+            result.append({"Filing table": index, "Notes": notes, "Carrying amount (USDm)": int(carrying),
+                           "Discount and issuance costs (USDm)": int(costs[1]),
+                           "Unexplained carrying difference (USDm)": int(carrying) + int(costs[1])
+                           - sum(face for _, _, _, face in notes)})
+    return result

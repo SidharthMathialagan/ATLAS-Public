@@ -5,7 +5,7 @@ import pandas as pd
 import streamlit as st
 
 from bank_risk_evidence import (
-    JPM, JPM_FACTS, PEERS, bank_peer_loan_loss_rows, bank_peer_operating_rows, conditional_cet1, deposit_cost_sensitivity,
+    JPM, JPM_FACTS, PEERS, bank_peer_deposit_rows, bank_peer_loan_loss_rows, bank_peer_operating_rows, conditional_cet1, deposit_cost_sensitivity,
 )
 from report_pdf import build_research_pdf
 
@@ -94,6 +94,15 @@ def render_bank_risk(table_md, *, preview=False):
                    "Loan bases, portfolio mix and reported precision differ across issuers.")
         st.download_button("Download peer loan-loss evidence (CSV)", peer_loan_loss.to_csv(index=False),
                            "ATLAS_bank_peer_loan_losses.csv", "text/csv")
+    peer_deposits = None
+    with st.expander("Bank peer deposit mix · 30 September 2026"):
+        peer_deposits = pd.DataFrame(bank_peer_deposit_rows())
+        st.dataframe(peer_deposits.round(2), hide_index=True, column_config=cols)
+        st.caption("Period-end holding-company balances. A larger noninterest-bearing share can reduce direct "
+                   "interest cost, but the table does not measure deposit stability, fees or rate sensitivity. "
+                   "Mix is measured using reported deposit liabilities and excludes borrowings.")
+        st.download_button("Download bank peer deposit mix (CSV)", peer_deposits.to_csv(index=False),
+                           "ATLAS_bank_peer_deposit_mix.csv", "text/csv")
     capital_assumptions = ""
     if not preview:
         with st.expander("Conditional capital and liquidity sensitivity"):
@@ -175,6 +184,8 @@ def render_bank_risk(table_md, *, preview=False):
               + ("\n\n## Funded loan allowance and quarterly net charge-offs\n\n"
                  "Funded loan allowance excludes unfunded commitments and securities.\n\n"
                  + table_md(peer_loan_loss.round(2)) if peer_loan_loss is not None else "")
+              + ("\n\n## Period-end peer deposit mix\n\n" + table_md(peer_deposits.round(2))
+                 if peer_deposits is not None else "")
               + ("\n\n## Conditional deposit funding cost\n\n" + funding_assumptions if funding_assumptions else "")
               + ("\n\n## Conditional capital and runoff\n\n" + capital_assumptions if capital_assumptions else "")
               + f"\n\n[SEC earnings exhibit]({url}) · [SEC Form 10-Q]({JPM})")

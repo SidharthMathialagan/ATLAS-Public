@@ -76,3 +76,13 @@ class PublicBankPeerPreviewTests(unittest.TestCase):
         self.assertTrue(any("Funded loan loss allowance (USDm)" in table.value and len(table.value) == 5
                             for table in app.dataframe))
         self.assertFalse(any(x.label == "Use deposit funding model in earnings sensitivity" for x in app.checkbox))
+
+
+class BankDepositMixEvidenceTests(unittest.TestCase):
+    def test_period_end_components_reconcile_for_all_five_banks(self):
+        from bank_risk_evidence import bank_peer_deposit_rows
+        rows = bank_peer_deposit_rows()
+        self.assertEqual(len(rows), 5)
+        self.assertEqual({r["Reporting date"] for r in rows}, {"2026-09-30"})
+        self.assertTrue(all(r["Unexplained deposit difference (USDm)"] == 0 for r in rows))
+        self.assertAlmostEqual(rows[2]["Noninterest-bearing share (%)"], 100 * 206487 / 1505322)

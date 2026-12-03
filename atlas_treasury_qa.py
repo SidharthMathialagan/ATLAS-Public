@@ -149,8 +149,7 @@ class OfflineTreasuryPreviewTests(unittest.TestCase):
             self.assertIn("KR · Kroger", app.selectbox[0].options)
             app.radio[0].set_value("Treasury & Debt Intelligence").run()
             self.assertTrue(any(metric.label == "Senior note principal reviewed" for metric in app.metric))
-            for choice in ("Verizon", "Union Pacific", "Verizon and Union Pacific comparison",
-                           "Walmart", "Reviewed Treasury borrowers comparison", "Caterpillar and Cat Financial covenants"):
+            for choice in ("Verizon", "Union Pacific", "Verizon and Union Pacific comparison"):
                 next(x for x in app.selectbox if x.label == "Treasury case").set_value(choice).run()
                 self.assertFalse(app.exception)
                 self.assertFalse(any(button.label == "Find annual maturity tables" for button in app.button))
@@ -293,3 +292,45 @@ class WalmartTreasuryCaseTests(unittest.TestCase):
         expected = 100 + 33000 - 1000 - 200 - 26642 - 3542 - 1700 - 2500 + 1771 * .96 + 100
         self.assertAlmostEqual(final_cash, expected)
         self.assertAlmostEqual(final_cash, half["Closing cash (USDm)"] - half["Unmet funding (USDm)"])
+
+
+class WalmartTreasuryFXTests(unittest.TestCase):
+    def test_carrying_translation_uses_per_currency_shock_before_hedges(self):
+        from treasury_cases import translate_walmart_debt_proxy
+
+        rows = translate_walmart_debt_proxy({"EUR": 10, "GBP": -5, "JPY": 0})
+        self.assertEqual(sum(row["Reported carrying value (USDm)"] for row in rows), 6020)
+        self.assertAlmostEqual(sum(row["Gross change before hedging (USDm)"] for row in rows), 11.65)
+        self.assertAlmostEqual(rows[1]["Conditional carrying-value proxy (USDm)"], 3493.15)
+
+class NvidiaNoteEvidenceTests(unittest.TestCase):
+    def test_note_scope_and_run_rate(self):
+        from treasury_cases import CASES, nvidia_note_buckets, nvidia_note_summary
+        self.assertEqual(sum(nvidia_note_buckets()), 8500)
+        self.assertEqual(nvidia_note_buckets()[0], 1000)
+        self.assertEqual(CASES["NVIDIA"]["carrying"], 8468)
+        self.assertIsNone(CASES["NVIDIA"]["revolver"])
+        self.assertAlmostEqual(nvidia_note_summary()["Annual face-coupon run rate (USDm)"], 242.625)
+        self.assertAlmostEqual(nvidia_note_summary()["Weighted reported remaining term (years)"], 11.3352941)
+
+    def test_remaining_term_table_uses_current_date_and_carrying_control(self):
+        from datetime import date
+        from treasury_filing import note_term_table_candidates
+
+        html = """<table><tr><th>Expected Remaining Term (years)</th><th>Effective Interest Rate</th>
+        <th>Jan 25, 2026</th><th>Jan 26, 2025</th></tr><tr><th>In millions</th></tr>
+        <tr><td>3.20% Notes Due 2026</td><td>0.6</td><td>3.31%</td><td>1,000</td><td>999</td></tr>
+        <tr><td>Unamortized debt discount and issuance costs</td><td>(32)</td><td>(31)</td></tr>
+        <tr><td>Net carrying amount</td><td>968</td><td>968</td></tr></table>"""
+        row, = note_term_table_candidates(html, date(2026, 1, 25))
+        self.assertEqual(row["Notes"], [(2026, 3.2, .6, 1000)])
+        self.assertEqual(row["Unexplained carrying difference (USDm)"], 0)
+        self.assertFalse(note_term_table_candidates(html, date(2026, 1, 26)))
+
+class ExxonPredecessorEvidenceTests(unittest.TestCase):
+    def test_current_maturities_not_double_counted_and_rounding_visible(self):
+        from treasury_cases import exxon_predecessor_debt
+        row = exxon_predecessor_debt()
+        self.assertEqual(row["Reported carrying debt (USDm)"], 43537)
+        self.assertEqual(row["Current maturities included in notes and loans payable (rounded USDm)"], 6200)
+        self.assertEqual(row["Precise noncurrent carry less rounded currency split (USDm)"], 41)

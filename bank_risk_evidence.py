@@ -61,6 +61,30 @@ PEER_OPERATIONS = (
 )
 
 
+# September 30 balances, domestic and foreign office categories combined.
+PEER_DEPOSIT_MIX = (
+    (1535474 + 569304, 636070 + 39945),
+    (1357525 + 132559, 534129 + 14545),
+    (684500 + 614335, 120816 + 85671),
+    (1136986, 365666),
+    (446109, 85596),
+)
+
+
+def bank_peer_deposit_rows():
+    """Period-end funding mix, in consolidated holding-company scope."""
+    return [
+        {"Holding company": name, "Reporting date": "2026-09-30",
+         "Interest-bearing deposits (USDm)": bearing,
+         "Noninterest-bearing deposits (USDm)": nonbearing,
+         "Reported total deposits (USDm)": total,
+         "Unexplained deposit difference (USDm)": total - bearing - nonbearing,
+         "Noninterest-bearing share (%)": 100 * nonbearing / total, "SEC filing": source}
+        for (name, _, _, source), (_, _, _, _, total), (bearing, nonbearing)
+        in zip(PEERS, PEER_OPERATIONS, PEER_DEPOSIT_MIX, strict=True)
+    ]
+
+
 def bank_peer_operating_rows():
     """Q3 and September-end holding-company observations; efficiency is an ATLAS proxy."""
     rows = []

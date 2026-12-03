@@ -35,3 +35,14 @@ value. The cash bridge is an annual arithmetic explanation. Caterpillar Inc.
 net worth is independently reconciled. Cat Financial’s reported lender ratios
 are separate observations and its conditional coverage exercise uses the
 rounded disclosed starting ratio.
+
+## Preview 4 candidate
+
+Adds reviewed NVIDIA FY2026 note maturities, coupons and carrying reconciliation.
+The ExxonMobil example remains a dated predecessor-only partial debt scope with
+gross noncurrent FX sensitivity. Walmart's per-currency gross translation
+illustration retains disclosed swap notional as a separate reference. Bank Risk
+adds an exact period-end deposit composition reconciliation across five peers.
+
+These additions use reviewed filings and hypothetical inputs. Live filing review
+remains private, as do bank funding and regulatory scenario inputs.
