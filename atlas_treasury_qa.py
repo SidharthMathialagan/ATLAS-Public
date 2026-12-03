@@ -154,3 +154,106 @@ class OfflineTreasuryPreviewTests(unittest.TestCase):
                 self.assertFalse(app.exception)
                 self.assertFalse(any(button.label == "Find annual maturity tables" for button in app.button))
             fetch.assert_not_called()
+
+class FinancingCandidateTests(unittest.TestCase):
+    def test_issuance_and_carrying_control_are_separate_evidence(self):
+        from treasury_filing import financing_table_candidates
+
+        html = """<table>
+        <tr><th>Millions</th><th>Principal Amount Issued</th><th>Net Proceeds</th></tr>
+        <tr><td>Verizon 3.250% notes due 2032</td><td>€</td><td>1,000</td><td>1,142</td></tr>
+        <tr><td>Verizon 5.250% notes due 2035(3)</td><td>2,250</td><td>1,676</td></tr>
+        </table><table>
+        <tr><th>Millions</th><th>2025</th><th>2024</th></tr>
+        <tr><td>Finance leases</td><td>105</td><td>109</td></tr>
+        <tr><td>Total debt</td><td>31,814</td><td>31,192</td></tr>
+        </table>"""
+        eur, unspecified, carrying = financing_table_candidates(html, 2025)
+        self.assertEqual(eur["Explicit principal currency"], "EUR")
+        self.assertEqual(eur["Issued principal (millions)"], 1000)
+        self.assertEqual(eur["Maturity year"], 2032)
+        self.assertIsNone(unspecified["Explicit principal currency"])
+        self.assertEqual(carrying["Reported carrying control (millions)"], 31814)
+        self.assertNotIn("Issued principal (millions)", carrying)
+
+
+class NoteMaturityBoundsTests(unittest.TestCase):
+    def test_month_bounds_and_exact_day(self):
+        from datetime import date
+        from treasury_debt import note_maturity_bounds
+
+        notes = [{"Maturity month": "2024-02", "Exact maturity date": None, "Principal (USDm)": 50},
+                 {"Maturity month": "2024-03", "Exact maturity date": "2024-03-15", "Principal (USDm)": 150}]
+        low, high = note_maturity_bounds(notes, date(2024, 1, 1))
+        self.assertAlmostEqual(low, (31 + 3 * 74) / 4 / 365.25)
+        self.assertAlmostEqual(high, (59 + 3 * 74) / 4 / 365.25)
+        self.assertIsNone(note_maturity_bounds(notes, date(2024, 2, 15)))
+
+
+class NoteLedgerExtractionTests(unittest.TestCase):
+    def test_named_carrying_date_and_control_differences(self):
+        from datetime import date
+        from treasury_filing import senior_note_ledger_candidates
+
+        html = """<table><tr><th>Carrying Amount (1)</th></tr>
+        <tr><th>in millions</th><th>Interest Payable</th><th>Principal Amount</th>
+        <th>February 1, 2026</th><th>February 2, 2025</th></tr>
+        <tr><td>3.00% Senior notes due April 2026</td><td>Semi-annually</td>
+        <td>1,300</td><td>1,299</td><td>1,297</td></tr>
+        <tr><td>Total senior notes</td><td>1,300</td><td>1,300</td><td>1,297</td></tr>
+        </table>"""
+        row, = senior_note_ledger_candidates(html, date(2026, 2, 1))
+        self.assertEqual(row["Notes"][0]["Carrying value (USDm)"], 1299)
+        self.assertEqual(row["Unexplained differences"], (0, 1))
+        self.assertFalse(senior_note_ledger_candidates(html, date(2026, 1, 31)))
+
+    def test_horizontal_principal_excludes_broad_debt_payments(self):
+        from treasury_filing import annual_maturity_candidates
+
+        html = """<table><tr><th>USDm</th><th>Total</th><th>2026</th><th>2027</th><th>2028</th>
+        <th>2029</th><th>2030</th><th>Thereafter</th></tr>
+        <tr><td>Debt payments</td><td>28</td><td>2</td><td>3</td><td>4</td><td>5</td><td>6</td><td>8</td></tr>
+        <tr><td>Debt principal</td><td>21</td><td>1</td><td>2</td><td>3</td><td>4</td><td>5</td><td>6</td></tr>
+        </table>"""
+        row, = annual_maturity_candidates(html, 2026)
+        self.assertEqual(row["Candidate total"], 21)
+
+
+class BorrowerReverseFundingTests(unittest.TestCase):
+    def test_proceeds_threshold_and_baseline_breach(self):
+        from treasury_cases import funding_scenarios, reverse_borrower_funding
+
+        options = dict(coupon=6, fee=1, fraction=.5, term=5, amortize=False)
+        rows = funding_scenarios("Union Pacific", opening=100, operating_cash=5000,
+                                 operating_reduction=0, incremental_wc=0, investment=3000,
+                                 existing_interest=1200, other=0, capacity=200, **options)
+        full = reverse_borrower_funding("Union Pacific", rows[0], capacity=200,
+                                        coverage_target=1, coupon_upper=20, **options)
+        proceeds = full[3]
+        self.assertEqual(proceeds["status"], "Crossing bracketed")
+        expected = (1521 + 1200 - 100 - 2000 - 200) / .96
+        self.assertLessEqual(1521-proceeds["high"], expected)
+        self.assertGreaterEqual(1521-proceeds["low"], expected)
+        none = reverse_borrower_funding("Union Pacific", rows[2], capacity=200,
+                                        coverage_target=1, coupon_upper=20, **options)
+        self.assertEqual(none[3]["status"], "Already breached")
+
+    def test_private_route_renders_before_retrieval_and_runs_reverse(self):
+        from streamlit.testing.v1 import AppTest
+
+        app = AppTest.from_string(
+            "from credit_workspace import table_md\n"
+            "from treasury_cases_ui import render_treasury\n"
+            "render_treasury(table_md)\n", default_timeout=20).run()
+        next(x for x in app.selectbox if x.label == "Treasury case").set_value("Union Pacific").run()
+        self.assertFalse(app.exception)
+        inputs = dict(opening=100., operating_cash=5000., operating_reduction=0., incremental_wc=0.,
+                      investment=3000., existing_interest=1200., other=0., capacity=200.)
+        for key, value in inputs.items():
+            app.number_input(key=f"treasury_Union Pacific_{key}").set_value(value)
+        app.run()
+        next(x for x in app.checkbox if x.label == "Run reverse tests on a displayed scenario").check().run()
+        self.assertFalse(app.exception)
+        result = next(x.value for x in app.dataframe if "Constraint" in x.value)
+        self.assertEqual(len(result), 6)
+        self.assertAlmostEqual(result.iloc[3]["Passing boundary or endpoint"], 438.5416667, delta=.01)

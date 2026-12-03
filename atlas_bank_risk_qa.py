@@ -28,3 +28,51 @@ class BankRiskTests(unittest.TestCase):
         self.assertFalse(app.exception)
         self.assertTrue(any("Bank Risk Intelligence" in x.value for x in app.subheader))
         self.assertTrue(app.get("download_button"))
+
+
+class BankOperatingPeerTests(unittest.TestCase):
+    def test_common_period_and_preprovision_reconciliation(self):
+        from bank_risk_evidence import bank_peer_operating_rows
+
+        rows = bank_peer_operating_rows()
+        self.assertEqual(len(rows), 5)
+        self.assertEqual({row["Quarter ended"] for row in rows}, {"2026-09-30"})
+        self.assertEqual([row["Pre-provision earnings proxy (USDm)"] for row in rows],
+                         [22877, 10236, 9893, 8127, 3455])
+        self.assertEqual(rows[2]["Credit provision (USDm)"] + 83, 2586)
+
+
+class DepositCostTests(unittest.TestCase):
+    def test_repricing_and_migration_use_distinct_cohorts(self):
+        from bank_risk_evidence import deposit_cost_sensitivity
+
+        result = deposit_cost_sensitivity(2104778, 676015, 25, 50, 5, 3, .25)
+        self.assertAlmostEqual(result["Incremental cost from repricing (USDm)"], 657.743125)
+        self.assertAlmostEqual(result["Incremental cost from migration (USDm)"], 253.505625)
+        self.assertAlmostEqual(result["Total incremental funding cost (USDm)"], 911.24875)
+
+
+class BankPeerAssetQualityTests(unittest.TestCase):
+    def test_funded_allowances_and_net_chargeoff_reconciliation(self):
+        from bank_risk_evidence import bank_peer_loan_loss_rows
+
+        rows = bank_peer_loan_loss_rows()
+        self.assertEqual(len(rows), 5)
+        self.assertEqual([row["Funded loan loss allowance (USDm)"] for row in rows],
+                         [26272, 13005, 20091, 13819, 7815])
+        self.assertEqual([row["Quarterly net loan charge-offs (USDm)"] for row in rows],
+                         [2200, 1667 - 318, 2774 - 557, 983, 647 - 124])
+        self.assertAlmostEqual(rows[1]["Funded loan allowance / loan basis (%)"], 1.03935233)
+
+class PublicBankPeerPreviewTests(unittest.TestCase):
+    def test_public_peer_evidence_and_private_inputs(self):
+        from streamlit.testing.v1 import AppTest
+
+        app = AppTest.from_file("public_preview.py", default_timeout=25).run()
+        next(x for x in app.selectbox if x.label == "Public credit case").set_value("JPM · Bank Risk Intelligence").run()
+        self.assertFalse(app.exception)
+        self.assertTrue(any("Expense / revenue proxy (%)" in table.value and len(table.value) == 5
+                            for table in app.dataframe))
+        self.assertTrue(any("Funded loan loss allowance (USDm)" in table.value and len(table.value) == 5
+                            for table in app.dataframe))
+        self.assertFalse(any(x.label == "Use deposit funding model in earnings sensitivity" for x in app.checkbox))

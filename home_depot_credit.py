@@ -1,10 +1,12 @@
 """Home Depot fiscal 2025 annual disclosure reconciliation and conditional funding."""
+from datetime import date
+
 import pandas as pd
 import streamlit as st
 
 from borrower_scenarios import carrying_reconciliation, funding_bridge, integrated_refinancing, refinancing_terms
 from credit_reverse import scan
-from treasury_debt import home_depot_notes
+from treasury_debt import home_depot_notes, note_maturity_bounds
 from report_pdf import build_research_pdf
 
 SOURCE = "https://www.sec.gov/Archives/edgar/data/354950/000035495026000092/thd2025ars.pdf"
@@ -59,6 +61,7 @@ def render_home_depot(table_md, *, preview=False, treasury=False):
     st.dataframe(debt, hide_index=True)
     st.dataframe(short, hide_index=True)
     st.dataframe(schedule, hide_index=True)
+    maturity_range_text = ""
     if treasury or not preview:
         notes = home_depot_notes()
         note_frame = pd.DataFrame(notes)
@@ -70,12 +73,51 @@ def render_home_depot(table_md, *, preview=False, treasury=False):
         st.write(f"The reviewed tranches cover {reviewed_carrying / 51308:.2%} of long-term carrying value "
                  f"and {reviewed_principal / sum(MATURITY):.2%} of nonlease maturity principal. "
                  "The remaining carrying balance includes finance leases and other long-term debt. "
-                 "The portfolio weighted-average maturity requires more precise contractual dates.")
+                 "Whole-portfolio average maturity remains unavailable.")
+        bounds = note_maturity_bounds(notes, date(2026, 2, 1))
+        if bounds:
+            low, high = bounds
+            maturity_range_text = (f"Reviewed senior-note principal-weighted maturity: {low:.2f}–{high:.2f} years "
+                                   "from 1 February 2026. Bounds use the first and last day of each disclosed month "
+                                   "where the exact day is unavailable. The range excludes other debt and leases.")
+            st.write(maturity_range_text)
         st.caption(f"Fiscal 2026 principal is ${MATURITY[0]:,}m, or {MATURITY[0] / sum(MATURITY):.2%} of reported nonlease principal.")
         st.dataframe(pd.DataFrame([reviewed]), hide_index=True)
         st.dataframe(note_frame, hide_index=True, column_config={"Source": st.column_config.LinkColumn()})
         st.download_button("Download reviewed notes (CSV)", note_frame.to_csv(index=False),
                            "ATLAS_HD_reviewed_notes.csv", "text/csv")
+        if not preview:
+            with st.expander("Check outstanding notes against the SEC filing"):
+                from requests import RequestException
+                from atlas_config import sec_contact
+                from financial_engine import get_filing_html
+                from treasury_debt import SOURCE as DEBT_HTML
+                from treasury_filing import senior_note_ledger_candidates
+
+                key = "hd_senior_note_candidates"
+                if st.button("Find outstanding note tables"):
+                    st.session_state.pop(key, None)
+                    try:
+                        st.session_state[key] = senior_note_ledger_candidates(
+                            get_filing_html(DEBT_HTML, sec_contact()), date(2026, 2, 1))
+                    except (RequestException, ValueError):
+                        st.warning("SEC filing retrieval failed. The reviewed ledger remains available above.")
+                if key in st.session_state:
+                    if not st.session_state[key]:
+                        st.info("No supported outstanding-note table was found for the reporting date.")
+                    for candidate in st.session_state[key]:
+                        table_number = candidate["Filing table"]
+                        principal_gap, carrying_gap = candidate["Unexplained differences"]
+                        st.write(f"Filing table {table_number}. Unexplained principal difference ${principal_gap:,}m "
+                                 f"and carrying difference ${carrying_gap:,}m.")
+                        candidate_frame = pd.DataFrame(candidate["Notes"]).assign(Source=DEBT_HTML)
+                        st.dataframe(candidate_frame, hide_index=True)
+                        st.markdown(f"[Review Home Depot Form 10-K Note 5]({DEBT_HTML})")
+                        if st.checkbox("I checked these rows and units against Note 5",
+                                       key=f"hd_confirm_notes_{table_number}"):
+                            st.download_button("Download locally confirmed notes (CSV)",
+                                               candidate_frame.assign(Evidence="Session analyst review").to_csv(index=False),
+                                               "ATLAS_HD_candidate_notes.csv", key=f"hd_export_notes_{table_number}")
         with st.expander("Understand the Metrics · Debt and hedge coverage"):
             st.write("The maturity share divides the first fiscal bucket by total nonlease principal. "
                      "For example, $10m due this year out of $100m total is a 10% concentration. "
@@ -204,7 +246,8 @@ def render_home_depot(table_md, *, preview=False, treasury=False):
                  "If $100m face value carries at $98m after costs, the maturity schedule still uses $100m. "
                  "Swap-adjusted floating principal is the more relevant base for a floating-rate sensitivity.")
     report = ("# ATLAS | Home Depot credit evidence\n\n" + table_md(debt) + "\n\n" + table_md(short)
-              + "\n\n" + table_md(schedule) + "\n\n## Reference rate sensitivities\n\n" + table_md(sensitivity)
+              + "\n\n" + table_md(schedule) + ("\n\n" + maturity_range_text if maturity_range_text else "")
+              + "\n\n## Reference rate sensitivities\n\n" + table_md(sensitivity)
               + f"\n\nRate shock {rate:.2f} pp adds {extra:,.2f} USDm. Historical CFADS benchmark {HISTORICAL_CFADS:,} USDm "
               f"against selected annual obligations {service:,.2f} USDm. Coverage proxy {HISTORICAL_CFADS/service:.2f}×. "
               "Includes gross finance lease payments and excludes commercial paper rollovers and separately unverified interest. "

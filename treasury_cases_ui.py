@@ -5,12 +5,12 @@ from requests import RequestException
 
 from atlas_config import sec_contact
 from financial_engine import get_filing_html
-from treasury_filing import annual_maturity_candidates
+from treasury_filing import annual_maturity_candidates, financing_table_candidates
 
 from home_depot_credit import render_home_depot
 from treasury_cases import (
     CASES, VERIZON_FX_ISSUANCES, comparison, covenant_debt_capacity, evidence_rows, funding_scenarios,
-    operating_funding_scenarios, translate_issued_principal,
+    operating_funding_scenarios, reverse_borrower_funding, translate_issued_principal,
 )
 
 
@@ -87,11 +87,22 @@ def render_treasury(table_md, *, preview=False):
                 st.session_state.pop(state_key, None)
                 try:
                     html = get_filing_html(case["url"], sec_contact())
-                    st.session_state[state_key] = annual_maturity_candidates(html, 2026)
+                    st.session_state[state_key] = (annual_maturity_candidates(html, 2026),
+                                                   financing_table_candidates(html, 2025))
                 except (RequestException, ValueError):
                     st.warning("SEC filing retrieval failed. Check local configuration or access and use the reviewed evidence above.")
             if state_key in st.session_state:
-                candidates = st.session_state[state_key]
+                candidates, financing = st.session_state[state_key]
+                if financing:
+                    st.caption("Issuance rows report original transactions. Carrying controls are aggregate rows. "
+                               "These candidates are excluded from funded debt and refinancing calculations.")
+                    financing_frame = pd.DataFrame(financing).assign(Source=case["url"])
+                    st.dataframe(financing_frame, hide_index=True)
+                    if st.checkbox("I reviewed these financing candidates and their units in the original filing",
+                                   key=f"treasury_financing_review_{name}"):
+                        st.download_button("Download reviewed financing candidates (CSV)",
+                                           financing_frame.assign(Evidence="Session analyst reviewed").to_csv(index=False),
+                                           f"{name}_financing_candidates.csv")
                 if candidates:
                     st.dataframe(pd.DataFrame(candidates), hide_index=True)
                     selected = st.selectbox("Candidate filing table", [row["Filing table"] for row in candidates],
@@ -162,3 +173,21 @@ def render_treasury(table_md, *, preview=False):
                 st.dataframe(results.round(3), hide_index=True)
                 st.download_button("Download funding scenarios (CSV)", results.to_csv(index=False),
                                    f"{name}_funding.csv")
+
+                if st.checkbox("Run reverse tests on a displayed scenario", key=f"treasury_reverse_{name}"):
+                    selected = st.selectbox(
+                        "Scenario to test", range(len(rows)),
+                        format_func=lambda i: " · ".join(filter(None, (
+                            rows[i].get("Operating method"), rows[i]["Replacement assumption"]))))
+                    target = st.number_input("Analytical coverage target", .01, 10., 1., key=f"cov_target_{name}")
+                    upper = st.number_input("Maximum coupon to test (%)", coupon, 100., max(coupon, 20.))
+                    reverse = pd.DataFrame(reverse_borrower_funding(
+                        name, rows[selected], capacity=inputs["capacity"], coupon=coupon, fee=fee,
+                        fraction=fraction, term=term, amortize=amortize, coverage_target=target,
+                        coupon_upper=upper))
+                    st.dataframe(reverse.round(4), hide_index=True)
+                    st.caption("Search starts at the selected scenario and changes one assumption at a time. "
+                               "An already-breached result describes that starting scenario. A tested endpoint "
+                               "shows the end of the chosen range. Coverage and funding are distinct constraints.")
+                    st.download_button("Download reverse funding results (CSV)", reverse.to_csv(index=False),
+                                       f"{name}_reverse_funding.csv")

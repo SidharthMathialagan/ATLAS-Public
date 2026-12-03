@@ -16,3 +16,12 @@ rounded historical amounts, under a fixed leverage-limit assumption. This
 calculation does not independently reconstruct the contractual ratio.
 
 Live SEC and market retrieval are disabled in the hosted entry point.
+
+## Preview 2
+
+Adds the reviewed Home Depot senior-note maturity range, the six reverse funding
+constraints for Verizon and Union Pacific, and the consolidated Q3 2026
+five-bank earnings, deposits, funded loan allowances and charge-off comparisons.
+Credit Intelligence retains existing cases. Local bank funding, capital and
+liquidity controls remain private. The published bank tables retain source links,
+loan scope and precision disclosures. Public Treasury cannot request SEC filings.

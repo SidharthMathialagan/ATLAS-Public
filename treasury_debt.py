@@ -1,5 +1,6 @@
 """Bounded debt-note extraction for reviewed USD-million senior note tables."""
 import re
+from calendar import monthrange
 from datetime import date
 
 SOURCE = "https://www.sec.gov/Archives/edgar/data/354950/000162828026019436/hd-20260201.htm"
@@ -76,3 +77,27 @@ def home_depot_notes():
                     "Evidence": "Reviewed · Form 10-K Note 5", "Source": SOURCE})
         result.append(row)
     return result
+
+def note_maturity_bounds(notes, reporting_date):
+    """Principal-weighted lower/upper years to maturity using disclosed month bounds."""
+    if not notes:
+        return None
+    principal = weighted_low = weighted_high = 0.
+    for note in notes:
+        month = note["Maturity month"]
+        amount = note["Principal (USDm)"]
+        if not month or amount is None or amount <= 0:
+            return None
+        first = date.fromisoformat(month + "-01")
+        last = first.replace(day=monthrange(first.year, first.month)[1])
+        if note["Exact maturity date"]:
+            exact = date.fromisoformat(note["Exact maturity date"])
+            if not first <= exact <= last:
+                return None
+            first = last = exact
+        if first < reporting_date:
+            return None
+        principal += amount
+        weighted_low += amount * (first - reporting_date).days
+        weighted_high += amount * (last - reporting_date).days
+    return weighted_low / principal / 365.25, weighted_high / principal / 365.25

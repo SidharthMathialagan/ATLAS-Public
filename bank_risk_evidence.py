@@ -1,4 +1,6 @@
 """Reviewed Q3 2026 10-Q extracts. All figures are holding-company scope unless labeled."""
+import math
+
 JPM = "https://www.sec.gov/Archives/edgar/data/19617/000162828026069523/jpm-20260930.htm"
 PEERS = (
     ("JPMorgan Chase & Co.", 14.0, 11.5, JPM),
@@ -46,3 +48,69 @@ def conditional_cet1(retained_earnings, distributions, regulatory_adjustments, r
         raise ValueError("Projected risk-weighted assets must remain positive.")
     capital = 304146 + retained_earnings - distributions + regulatory_adjustments
     return capital, rwa, 100 * capital / rwa
+
+
+# Quarterly consolidated GAAP income statement and period-end deposits, USDm.
+# Citi credit provision excludes 83 of policyholder benefits and claims.
+PEER_OPERATIONS = (
+    (27036, 23136, 27295, 2743, 2780793),
+    (16449, 13509, 19722, 1269, 2038758),
+    (16982, 6863, 13952, 2416 + 6 - 53 + 134, 1505322),
+    (12517, 9353, 13743, 1029, 1502652),
+    (4468, 3480, 4493, 654, 531705),
+)
+
+
+def bank_peer_operating_rows():
+    """Q3 and September-end holding-company observations; efficiency is an ATLAS proxy."""
+    rows = []
+    for (name, _, _, source), (nii, other, expense, provision, deposits) in zip(PEERS, PEER_OPERATIONS, strict=True):
+        revenue = nii + other
+        rows.append({"Holding company": name, "Quarter ended": "2026-09-30",
+                     "Net interest income (USDm)": nii, "Noninterest revenue (USDm)": other,
+                     "Operating expense before provisions (USDm)": expense,
+                     "Pre-provision earnings proxy (USDm)": revenue - expense,
+                     "Expense / revenue proxy (%)": 100 * expense / revenue,
+                     "Credit provision (USDm)": provision, "Period-end deposits (USDm)": deposits,
+                     "SEC filing": source})
+    return rows
+
+def deposit_cost_sensitivity(interest_bearing, noninterest_bearing, repricing_share_pct,
+                             rate_increase_bp, migration_pct, migrated_rate_pct, year_fraction):
+    """Funding cost on repriced existing deposits and a separate noninterest-bearing migration cohort."""
+    if (not all(math.isfinite(x) for x in (interest_bearing, noninterest_bearing, repricing_share_pct,
+                                          rate_increase_bp, migration_pct, migrated_rate_pct, year_fraction))
+            or min(interest_bearing, noninterest_bearing, rate_increase_bp, migrated_rate_pct) < 0
+            or not 0 <= repricing_share_pct <= 100 or not 0 <= migration_pct <= 100
+            or not 0 < year_fraction <= 1):
+        raise ValueError("Use nonnegative balances and rates with valid shares and time fraction.")
+    repriced = interest_bearing * repricing_share_pct / 100
+    migrated = noninterest_bearing * migration_pct / 100
+    existing_cost = repriced * rate_increase_bp / 10000 * year_fraction
+    migration_cost = migrated * migrated_rate_pct / 100 * year_fraction
+    return {"Repriced balances (USDm)": repriced, "Migrated balances (USDm)": migrated,
+            "Incremental cost from repricing (USDm)": existing_cost,
+            "Incremental cost from migration (USDm)": migration_cost,
+            "Total incremental funding cost (USDm)": existing_cost + migration_cost}
+
+
+# Q3 2026 Form 10-Qs. Allowances cover funded loans. Charge-offs are quarterly USDm.
+PEER_LOAN_LOSS = (
+    (26272, 2200, 1.75, "Retained loans; charge-offs rounded per filing"),
+    (13005, 1349, 100 * 13005 / 1251260, "Loans and leases before loan allowance"),
+    (20091, 2217, 100 * 20091 / 819705, "Reported loans net of unearned income, before loan allowance"),
+    (13819, 983, 1.32, "Issuer-reported ratio of loan allowance to total loans"),
+    (7815, 523, 100 * 7815 / 415247, "Loans before funded loan allowance"),
+)
+
+
+def bank_peer_loan_loss_rows():
+    """Comparable funded allowance and quarterly loss observations with disclosed denominator scope."""
+    return [
+        {"Holding company": name, "As of and quarter ended": "2026-09-30",
+         "Funded loan loss allowance (USDm)": allowance, "Quarterly net loan charge-offs (USDm)": chargeoffs,
+         "Funded loan allowance / loan basis (%)": ratio, "Loan basis and precision": scope,
+         "SEC filing": source}
+        for (name, _, _, source), (allowance, chargeoffs, ratio, scope)
+        in zip(PEERS, PEER_LOAN_LOSS, strict=True)
+    ]

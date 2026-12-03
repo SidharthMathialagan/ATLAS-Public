@@ -1,31 +1,39 @@
 """Offline public credit and Treasury preview."""
-from importlib import reload
-from inspect import signature
+from importlib import import_module, reload
 
 import streamlit as st
 
-import borrower_scenarios
 
-# Streamlit Cloud can rerun this entry point while retaining prior imports.
-if not hasattr(borrower_scenarios, "integrated_refinancing"):
-    reload(borrower_scenarios)
+def current_module(name, required):
+    module = import_module(name)
+    if not hasattr(module, required):
+        module = reload(module)
+    return module
 
-import home_depot_credit
 
-if "treasury" not in signature(home_depot_credit.render_home_depot).parameters:
-    reload(home_depot_credit)
-
-from credit_workspace import render_credit, table_md
-from treasury_cases_ui import render_treasury
+# Load dependencies in order to recover from a retained prior deployment.
+current_module("borrower_scenarios", "integrated_refinancing")
+current_module("treasury_debt", "note_maturity_bounds")
+current_module("treasury_filing", "senior_note_ledger_candidates")
+current_module("bank_risk_evidence", "bank_peer_loan_loss_rows")
+current_module("treasury_cases", "reverse_borrower_funding")
+home_depot = current_module("home_depot_credit", "note_maturity_bounds")
+bank = current_module("bank_risk_workspace", "bank_peer_loan_loss_rows")
+credit = import_module("credit_workspace")
+if credit.render_bank_risk is not bank.render_bank_risk:
+    credit = reload(credit)
+treasury = current_module("treasury_cases_ui", "reverse_borrower_funding")
+if treasury.render_home_depot is not home_depot.render_home_depot:
+    treasury = reload(treasury)
 
 st.set_page_config(page_title="ATLAS Credit Intelligence Public Preview", layout="wide")
 st.title("ATLAS")
-st.caption("Public Credit Preview · v2.4.0-preview.1")
+st.caption("Public Credit Preview · v2.4.0-preview.2")
 st.caption("Offline case manifest · Kroger, Walmart, Verizon, Home Depot, Union Pacific and JPMorgan. "
            "Live SEC and market-data retrieval are disabled.")
 workspace = st.radio("Public research workspace", ("Credit Intelligence", "Treasury & Debt Intelligence"),
                      horizontal=True)
 if workspace == "Treasury & Debt Intelligence":
-    render_treasury(table_md, preview=True)
+    treasury.render_treasury(credit.table_md, preview=True)
 else:
-    render_credit(preview=True)
+    credit.render_credit(preview=True)

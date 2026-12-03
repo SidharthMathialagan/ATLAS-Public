@@ -4,7 +4,9 @@ from pathlib import Path
 import pandas as pd
 import streamlit as st
 
-from bank_risk_evidence import JPM, JPM_FACTS, PEERS, conditional_cet1
+from bank_risk_evidence import (
+    JPM, JPM_FACTS, PEERS, bank_peer_loan_loss_rows, bank_peer_operating_rows, conditional_cet1, deposit_cost_sensitivity,
+)
 from report_pdf import build_research_pdf
 
 REPORT_END = "2026-09-30"
@@ -74,6 +76,24 @@ def render_bank_risk(table_md, *, preview=False):
     with st.expander("Bank peer comparison · 30 September 2026", expanded=True):
         st.dataframe(peer, hide_index=True, column_config=cols)
         st.caption("Common date and standardized approach. Issuer-specific requirements and risk weights differ. Missing requirements are withheld.")
+    peer_operating = peer_loan_loss = None
+    with st.expander("Bank peer earnings and deposits · Q3 2026"):
+        peer_operating = pd.DataFrame(bank_peer_operating_rows())
+        st.dataframe(peer_operating.round(2), hide_index=True, column_config=cols)
+        st.caption("Consolidated holding-company GAAP income statements and quarter-end deposits. "
+                   "The expense proxy divides reported operating expense by net interest and noninterest revenue. "
+                   "Citi credit provisions exclude policyholder benefits and claims. "
+                   "Business mix and one-time items affect comparability.")
+        st.download_button("Download bank peer earnings and deposits (CSV)", peer_operating.to_csv(index=False),
+                           "ATLAS_bank_peer_operations.csv", "text/csv")
+    with st.expander("Bank peer funded loan losses · Q3 2026"):
+        peer_loan_loss = pd.DataFrame(bank_peer_loan_loss_rows())
+        st.dataframe(peer_loan_loss.round(2), hide_index=True, column_config=cols)
+        st.caption("Funded loan allowances exclude unfunded commitments and securities reserves. "
+                   "Net charge-offs are realized quarterly write-offs less recoveries. "
+                   "Loan bases, portfolio mix and reported precision differ across issuers.")
+        st.download_button("Download peer loan-loss evidence (CSV)", peer_loan_loss.to_csv(index=False),
+                           "ATLAS_bank_peer_loan_losses.csv", "text/csv")
     capital_assumptions = ""
     if not preview:
         with st.expander("Conditional capital and liquidity sensitivity"):
@@ -100,10 +120,35 @@ def render_bank_risk(table_md, *, preview=False):
                 st.write(runoff_text)
                 capital_assumptions += " " + runoff_text
             st.caption("The runoff comparison uses only analyst-entered liquidity. It excludes regulatory risk weights, other cash flows and timing. It does not calculate a stressed LCR.")
+    funding_assumptions = ""
+    modeled_cost = None
+    if not preview:
+        with st.expander("Conditional quarterly deposit funding cost"):
+            use_model = st.checkbox("Use deposit funding model in earnings sensitivity")
+            share = st.number_input("Share of existing interest-bearing deposits repriced (%)", 0., 100., 25.)
+            shock = st.number_input("Rate increase on repriced balances (bp)", 0., 1000., 50.)
+            migration = st.number_input("Noninterest-bearing deposits migrating (%)", 0., 100., 5.)
+            migrated_rate = st.number_input("Rate paid on migrated deposits (%)", 0., 100., 3.)
+            balances = {measure: value for area, measure, value, _, _ in JPM_FACTS if area == "Funding"}
+            bearing = balances["Interest-bearing deposits, U.S."] + balances["Interest-bearing deposits, non-U.S."]
+            nonbearing = balances["Noninterest-bearing deposits, U.S."] + balances["Noninterest-bearing deposits, non-U.S."]
+            funding_values = deposit_cost_sensitivity(bearing, nonbearing, share, shock, migration, migrated_rate, .25)
+            funding_table = pd.DataFrame(funding_values.items(), columns=["Measure", "Value"])
+            st.dataframe(funding_table.round(2), hide_index=True)
+            st.caption("Assumes disclosed period-end cohorts remain constant for one quarter. "
+                       "Migration changes mix while holding total deposits steady. "
+                       "The cost excludes runoff, asset yield changes and capital effects.")
+            if use_model:
+                modeled_cost = funding_values["Total incremental funding cost (USDm)"]
+            funding_assumptions = (f"Repriced share {share:.2f}%, cost increase {shock:.2f} bp, "
+                                   f"migration {migration:.2f}% at {migrated_rate:.2f}%. "
+                                   f"Quarterly cost {'applied' if use_model else 'shown separately'}.\n\n"
+                                   + table_md(funding_table.round(2)))
     with st.expander("Conditional quarterly earnings sensitivity"):
         decline = st.slider("NII decline before separate funding-cost shock (%)", 0, 100, 10)
         labels = ("Other income reduction", "Additional funding cost", "Additional provision", "Additional noninterest expense")
-        adjustments = [st.number_input(f"{label} (USDm)", min_value=0.0, value=0.0) for label in labels]
+        adjustments = [modeled_cost if label == "Additional funding cost" and modeled_cost is not None else
+                       st.number_input(f"{label} (USDm)", min_value=0.0, value=0.0) for label in labels]
         row = data[REPORT_END]
         result = earnings_sensitivity(row["Managed net revenue"], row["Noninterest expense"],
                                       row["Provision for credit losses"], row["Net interest income"],
@@ -124,6 +169,13 @@ def render_bank_risk(table_md, *, preview=False):
               + ".\n\n" + table_md(sensitivity.round(2))
               + "\n\n## 10-Q funding, asset quality and capital\n\n" + table_md(evidence)
               + "\n\n" + table_md(derived) + "\n\n## Standardized CET1 peer comparison\n\n" + table_md(peer)
+              + ("\n\n## Holding-company peer earnings and deposits · Q3 2026\n\n"
+                 "GAAP basis. Citi credit provision excludes policyholder benefits and claims.\n\n"
+                 + table_md(peer_operating.round(2)) if peer_operating is not None else "")
+              + ("\n\n## Funded loan allowance and quarterly net charge-offs\n\n"
+                 "Funded loan allowance excludes unfunded commitments and securities.\n\n"
+                 + table_md(peer_loan_loss.round(2)) if peer_loan_loss is not None else "")
+              + ("\n\n## Conditional deposit funding cost\n\n" + funding_assumptions if funding_assumptions else "")
               + ("\n\n## Conditional capital and runoff\n\n" + capital_assumptions if capital_assumptions else "")
               + f"\n\n[SEC earnings exhibit]({url}) · [SEC Form 10-Q]({JPM})")
     st.markdown(f"[JPMorgan Q3 2026 SEC earnings exhibit]({url})")

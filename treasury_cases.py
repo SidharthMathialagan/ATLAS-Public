@@ -2,6 +2,7 @@
 import math
 
 from borrower_scenarios import compare_operating_models, integrated_refinancing
+from credit_reverse import scan
 
 CASES = {
     "Verizon": {
@@ -120,3 +121,48 @@ def covenant_debt_capacity(reported_ceiling, reported_debt, ebitda_change_pct, d
     debt = reported_debt + debt_change
     return {"Conditional debt capacity (USDm)": ceiling, "Conditional defined debt (USDm)": debt,
             "Capacity less defined debt (USDm)": ceiling - debt}
+
+def reverse_borrower_funding(name, scenario_row, *, capacity, coupon, fee, fraction, term,
+                             amortize, coverage_target, coupon_upper):
+    """Re-run the displayed scenario on each tested change using the same annual bridge."""
+    due = CASES[name]["maturities"][0]
+    proceeds = scenario_row["Replacement principal (USDm)"]
+    opening = scenario_row["Opening usable cash (USDm)"]
+    settings = dict(opening=opening, cfads=scenario_row["Cash available for debt service (USDm)"],
+                    contractual_service=scenario_row["Selected existing debt service (USDm)"],
+                    other_uses=scenario_row["Other cash uses (USDm)"], capacity=capacity, minimum_cash=0,
+                    maturing=due, proceeds=proceeds, old_rate_pct=0, new_rate_pct=coupon, fee_pct=fee,
+                    replacement_year_fraction=fraction, term_years=term, equal_principal=amortize)
+
+    def result(**changes):
+        return integrated_refinancing(**(settings | changes))[0]
+
+    def coverage(increase):
+        return result(new_rate_pct=coupon + increase)["Coverage proxy (×)"] - coverage_target
+
+    def funding(**changes):
+        return -result(**changes)["Unmet funding (USDm)"]
+
+    searches = (
+        ("Coupon before coverage breach (%)", coupon, 1, coupon_upper - coupon, coverage),
+        ("Coupon before funding shortfall (%)", coupon, 1, coupon_upper - coupon,
+         lambda change: funding(new_rate_pct=coupon + change)),
+        ("Upfront fee before funding shortfall (%)", fee, 1, 100 - fee,
+         lambda change: funding(fee_pct=fee + change)),
+        ("Minimum gross proceeds (USDm)", proceeds, -1, proceeds,
+         lambda change: funding(proceeds=proceeds - change)),
+        ("Minimum opening cash (USDm)", opening, -1, opening,
+         lambda change: funding(opening=opening - change)),
+        ("Minimum accessible financing (USDm)", capacity, -1, capacity,
+         lambda change: funding(capacity=capacity - change)),
+    )
+    findings = []
+    for label, start, direction, upper, check in searches:
+        outcome = scan(check, upper)
+        passing = outcome["low"]
+        if outcome["status"] == "Outside tested range" and check(upper) >= 0:
+            passing = upper
+        findings.append({"Constraint": label, "Starting assumption": start, "Search distance": upper,
+                         "Passing boundary or endpoint": None if passing is None else start + direction * passing,
+                         **outcome})
+    return findings
