@@ -68,3 +68,9 @@ remain outside the public interface.
 PDF tables use compact clickable SEC filing links. Source destinations and
 financial results stay intact. This release also refreshes retained PDF
 consumers when Streamlit updates the running preview.
+
+## Preview 8
+
+The Home Depot case explains the overlap between commercial paper and the
+backup facilities using the annual filing. Financing availability remains a
+scenario input. Reported covenant compliance is shown without estimating headroom.

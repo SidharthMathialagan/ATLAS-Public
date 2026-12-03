@@ -10,6 +10,11 @@ from treasury_debt import home_depot_notes, note_maturity_bounds
 from report_pdf import build_research_pdf
 
 SOURCE = "https://www.sec.gov/Archives/edgar/data/354950/000035495026000092/thd2025ars.pdf"
+COMMERCIAL_PAPER_BACKSTOP_NOTE = (
+    "At 1 February 2026, Home Depot reported $11.0bn of backup facilities supporting "
+    "its $11.0bn commercial paper programme. Outstanding commercial paper was $4.5bn. "
+    "The company reported no backup facility draws and compliance with its facility covenants."
+)
 MATURITY = (4684, 3625, 3115, 3852, 2072, 32049)
 LEASES = (391, 386, 346, 318, 294, 1856)
 SENIOR_NOTES = (("3.00% · April 2026", 1300, 1299), ("5.15% · June 2026", 1500, 1499),
@@ -145,6 +150,12 @@ def render_home_depot(table_md, *, preview=False, treasury=False):
     st.caption("Historical $16,325m operating cash plus $2,405m cash interest less $3,679m capex is a $15,051m benchmark. "
                "The denominator includes disclosed nonlease principal, rounded senior-note interest and gross finance lease payments. "
                "Commercial paper rollover and interest on other debt must be assessed separately. Operating lease cash is embedded in historical CFO.")
+    with st.expander("Commercial paper backstop and covenant evidence"):
+        st.write(COMMERCIAL_PAPER_BACKSTOP_NOTE)
+        st.caption("The backstop and commercial paper programme overlap. Available financing in the scenario "
+                   "is an analyst input after allowing for that overlap and draw conditions. Covenant headroom "
+                   "requires the applicable executed terms and borrower inputs.")
+        st.markdown(f"[Home Depot FY2025 annual report]({SOURCE})")
     funding = None
     if treasury or not preview:
         with st.expander("Analyst-defined fiscal-year funding scenario"):
