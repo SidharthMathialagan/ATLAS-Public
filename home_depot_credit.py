@@ -9,6 +9,7 @@ from credit_reverse import scan
 from treasury_debt import home_depot_notes, note_maturity_bounds
 from report_pdf import build_research_pdf
 
+RATE_EXPOSURE_GUIDE_TITLE = "Understand the Metrics · Principal, carrying value and rate exposure"
 SOURCE = "https://www.sec.gov/Archives/edgar/data/354950/000035495026000092/thd2025ars.pdf"
 COMMERCIAL_PAPER_BACKSTOP_NOTE = (
     "At 1 February 2026, Home Depot reported $11.0bn of backup facilities supporting "
@@ -279,7 +280,7 @@ def render_home_depot(table_md, *, preview=False, treasury=False):
                        "the displayed endpoint is a tested value. Coverage and unmet funding are evaluated separately.")
             st.download_button("Download integrated refinancing scenarios (CSV)", integrated.to_csv(index=False),
                                "ATLAS_HD_integrated_refinancing.csv", "text/csv")
-    with st.expander("Understand the Metrics · Principal, carrying value and rate exposure"):
+    with st.expander(RATE_EXPOSURE_GUIDE_TITLE):
         st.write("Principal is what the issuer owes at maturity. Carrying value is the accounting balance. "
                  "If $100m face value carries at $98m after costs, the maturity schedule still uses $100m. "
                  "A fixed coupon stays constant under the instrument terms. A floating coupon resets with "

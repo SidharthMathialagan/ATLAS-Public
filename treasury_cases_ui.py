@@ -26,6 +26,7 @@ from treasury_cases import (
 CUMULATIVE_TREASURY_MATURITIES = 1
 
 
+DEBT_INSTRUMENTS_GUIDE_TITLE = "Understand the Metrics · Debt instruments and maturity concentration"
 FX_EXPOSURE_GUIDE = (
     "Transaction exposure is the change in home-currency cash needed to make a foreign-currency payment. "
     "For unhedged principal of €100m, a move from 1.10 to 1.21 USD per EUR raises the USD equivalent "
@@ -379,7 +380,7 @@ def render_treasury(table_md, *, preview=False):
                                            f"{name}_filing_evidence.csv", key=f"treasury_download_{name}")
                 else:
                     st.info("No unambiguous six-bucket annual table was identified.")
-    with st.expander("Understand the Metrics · Debt instruments and maturity concentration"):
+    with st.expander(DEBT_INSTRUMENTS_GUIDE_TITLE):
         st.write("A bond or term loan commits the borrower to a repayment schedule. Commercial paper is "
                  "short-term borrowing that may need to be rolled over frequently. A revolving credit facility "
                  "provides access to funds up to its limit if the borrower can meet its draw conditions. "

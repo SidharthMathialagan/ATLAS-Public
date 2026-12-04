@@ -26,7 +26,7 @@ def current_report_consumer(module):
     return module
 
 
-home_depot = current_report_consumer(current_module("home_depot_credit", "HOME_DEPOT_PROSPECTUS_MATURITIES"))
+home_depot = current_report_consumer(current_module("home_depot_credit", "RATE_EXPOSURE_GUIDE_TITLE"))
 bank = current_report_consumer(current_module("bank_risk_workspace", "bank_peer_loan_mix_rows"))
 search = current_report_consumer(import_module("credit_search"))
 reverse = current_report_consumer(current_module("credit_reverse_ui", "REVERSE_DOWNLOAD_EDITION"))
@@ -37,13 +37,13 @@ if (credit.render_bank_risk is not bank.render_bank_risk
         or credit.render_reverse is not reverse.render_reverse
         or credit.build_research_pdf is not report.build_research_pdf):
     credit = reload(credit)
-treasury = current_module("treasury_cases_ui", "FX_EXPOSURE_GUIDE")
+treasury = current_module("treasury_cases_ui", "DEBT_INSTRUMENTS_GUIDE_TITLE")
 if treasury.render_home_depot is not home_depot.render_home_depot:
     treasury = reload(treasury)
 
 st.set_page_config(page_title="ATLAS Credit Intelligence Public Preview", layout="wide")
 st.title("ATLAS")
-st.caption("Public Credit Preview · v2.4.0-preview.22")
+st.caption("Public Credit Preview · v2.4.0-preview.23")
 st.caption("Reviewed historical filings and conditional scenarios. Live SEC and market-data retrieval are disabled.")
 with st.expander("Find a case by company or analysis"):
     st.markdown(
