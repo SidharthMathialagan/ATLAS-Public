@@ -289,3 +289,24 @@ def bank_peer_deposit_cost_rows():
         for (name, _, _, source), (balance, expense, rate)
         in zip(PEERS, PEER_DEPOSIT_COST, strict=True)
     ]
+
+
+# Q3 2026 Form 10-Q portfolio components, before credit allowances, USDm.
+PEER_LOAN_MIX = (
+    (393102 + 252697, 938842, "Note 12", "Consumer plus cards versus wholesale. Includes held-for-sale and fair-value loans in the Note 12 total."),
+    (490949, 760311, "Note 5", "Consumer versus commercial loans and leases, including the fair-value option."),
+    (418417, 401288, "Allowance for credit losses on loans", "Consumer versus corporate loans, net of unearned income and before allowance."),
+    (400968, 647145, "Table 10", "Consumer versus commercial loans, as classified by Wells Fargo."),
+    (116806 + 41587 + 44589, 158814 + 53451, "Loans and allowance for credit losses", "Retail combines residential mortgages, credit cards and other retail. Commercial includes leases and CRE."),
+)
+
+
+def bank_peer_loan_mix_rows():
+    return [
+        {"Holding company": name, "Reporting date": "2026-09-30",
+         "Consumer or retail (USDm)": retail, "Other portfolio (USDm)": other,
+         "Loans before credit allowance (USDm)": total, "Consumer or retail share (%)": 100 * retail / total,
+         "Issuer portfolio scope": scope, "Source section": section, "SEC filing": source}
+        for (name, _, _, source), (retail, other, section, scope), (total, *_) in
+        zip(PEERS, PEER_LOAN_MIX, PEER_FUNDING_BALANCE_SHEET, strict=True)
+    ]

@@ -205,3 +205,20 @@ class BankPeerDepositCostTests(unittest.TestCase):
             approximate_rate = (row["Quarterly deposit interest expense (USDm)"]
                                 / row["Average interest-bearing deposits (USDm)"] * 365 / 92 * 100)
             self.assertAlmostEqual(approximate_rate, row["Reported annualized deposit rate (%)"], delta=.01)
+
+
+class BankPeerLoanMixTests(unittest.TestCase):
+    def test_same_date_components_reconcile_to_filed_loan_balances(self):
+        from bank_risk_evidence import bank_peer_loan_mix_rows
+
+        rows = bank_peer_loan_mix_rows()
+        self.assertEqual({r["Reporting date"] for r in rows}, {"2026-09-30"})
+        self.assertEqual([r["Consumer or retail (USDm)"] for r in rows],
+                         [645799, 490949, 418417, 400968, 202982])
+        for row in rows:
+            with self.subTest(bank=row["Holding company"]):
+                total = row["Loans before credit allowance (USDm)"]
+                retail = row["Consumer or retail (USDm)"]
+                self.assertEqual(retail + row["Other portfolio (USDm)"], total)
+                self.assertAlmostEqual(row["Consumer or retail share (%)"], 100 * retail / total)
+                self.assertTrue(row["SEC filing"].startswith("https://www.sec.gov/"))

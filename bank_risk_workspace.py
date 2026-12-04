@@ -5,7 +5,7 @@ import pandas as pd
 import streamlit as st
 
 from bank_risk_evidence import (
-    JPM, JPM_FACTS, PEERS, bank_peer_capital_rows, bank_peer_deposit_cost_rows, bank_peer_deposit_rows, bank_peer_wholesale_funding_rows, bank_peer_liquidity_rows, bank_peer_loan_loss_rows, bank_peer_operating_rows, bank_peer_problem_loan_rows, bank_peer_return_rows, conditional_cet1, conditional_deposit_runoff, deposit_cost_sensitivity,
+    JPM, JPM_FACTS, PEERS, bank_peer_capital_rows, bank_peer_deposit_cost_rows, bank_peer_deposit_rows, bank_peer_wholesale_funding_rows, bank_peer_liquidity_rows, bank_peer_loan_loss_rows, bank_peer_loan_mix_rows, bank_peer_operating_rows, bank_peer_problem_loan_rows, bank_peer_return_rows, conditional_cet1, conditional_deposit_runoff, deposit_cost_sensitivity,
 )
 from report_pdf import build_research_pdf
 
@@ -121,6 +121,14 @@ def render_bank_risk(table_md, *, preview=False):
                    "Mix is measured using reported deposit liabilities and excludes borrowings.")
         st.download_button("Download bank peer deposit mix (CSV)", peer_deposits.to_csv(index=False),
                            "ATLAS_bank_peer_deposit_mix.csv", "text/csv")
+    loan_mix = pd.DataFrame(bank_peer_loan_mix_rows())
+    with st.expander("Bank peer loan portfolio mix · 30 September 2026"):
+        st.dataframe(loan_mix.round(2), hide_index=True, column_config=cols)
+        st.caption("Consumer or retail share divides the issuer’s portfolio subtotal by its loans before credit allowance. "
+                   "Read each issuer’s scope. The other balance includes different types of commercial, corporate or "
+                   "wholesale exposure. This view does not establish a uniform C&I or commercial real estate comparison.")
+        st.download_button("Download bank peer loan mix (CSV)", loan_mix.to_csv(index=False),
+                           "ATLAS_bank_peer_loan_mix.csv", "text/csv", on_click="ignore")
     peer_returns = pd.DataFrame(bank_peer_return_rows())
     with st.expander("Bank peer reported margins and returns · Q3 2026"):
         st.dataframe(peer_returns, hide_index=True, column_config=cols)
@@ -269,6 +277,9 @@ def render_bank_risk(table_md, *, preview=False):
                  + table_md(peer_loan_loss.round(2)) if peer_loan_loss is not None else "")
               + ("\n\n## Period-end peer deposit mix\n\n" + table_md(peer_deposits.round(2))
                  if peer_deposits is not None else "")
+              + "\n\n## Consumer and retail loan mix\n\n"
+              "Holding-company balances before credit allowances. Portfolio classifications differ across issuers.\n\n"
+              + table_md(loan_mix.iloc[:, [0, 2, 3, 4, 5]].round(2))
               + "\n\n## Issuer-reported margins and returns\n\n" + table_md(peer_returns)
               + "\n\n## Standardized regulatory capital\n\n" + table_md(peer_capital)
               + "\n\n## Nonaccrual and nonperforming loan balances\n\n" + table_md(problem_loans)
