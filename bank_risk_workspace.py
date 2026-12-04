@@ -5,7 +5,7 @@ import pandas as pd
 import streamlit as st
 
 from bank_risk_evidence import (
-    JPM, JPM_FACTS, PEERS, bank_peer_capital_rows, bank_peer_deposit_cost_rows, bank_peer_deposit_rows, bank_peer_wholesale_funding_rows, bank_peer_liquidity_rows, bank_peer_loan_loss_rows, bank_peer_loan_mix_rows, bank_peer_operating_rows, bank_peer_problem_loan_rows, bank_peer_return_rows, conditional_cet1, conditional_deposit_runoff, deposit_cost_sensitivity,
+    JPM, JPM_FACTS, PEERS, bank_peer_capital_rows, bank_peer_deposit_cost_rows, bank_peer_deposit_rows, bank_peer_wholesale_funding_rows, bank_peer_liquidity_rows, bank_peer_long_term_debt_cost_rows, bank_peer_loan_loss_rows, bank_peer_loan_mix_rows, bank_peer_operating_rows, bank_peer_problem_loan_rows, bank_peer_return_rows, conditional_cet1, conditional_deposit_runoff, deposit_cost_sensitivity,
 )
 from report_pdf import build_research_pdf
 
@@ -129,6 +129,17 @@ def render_bank_risk(table_md, *, preview=False):
                    "wholesale exposure. This view does not establish a uniform C&I or commercial real estate comparison.")
         st.download_button("Download bank peer loan mix (CSV)", loan_mix.to_csv(index=False),
                            "ATLAS_bank_peer_loan_mix.csv", "text/csv", on_click="ignore")
+    debt_cost = pd.DataFrame(bank_peer_long_term_debt_cost_rows())
+    debt_cost_scope = (
+        "The reported annualized rate describes interest on the issuer’s average long-term debt for the quarter. "
+        "The mix of maturities, hedges and excluded liabilities differs. The rate measures historical borrowing "
+        "cost for this line and cannot price a new issue or represent total wholesale funding."
+    )
+    with st.expander("Bank peer long-term debt costs · Q3 2026"):
+        st.caption(debt_cost_scope)
+        st.dataframe(debt_cost, hide_index=True, column_config=cols)
+        st.download_button("Download bank peer long-term debt costs (CSV)", debt_cost.to_csv(index=False),
+                           "ATLAS_bank_peer_long_term_debt_costs.csv", "text/csv", on_click="ignore")
     peer_returns = pd.DataFrame(bank_peer_return_rows())
     with st.expander("Bank peer reported margins and returns · Q3 2026"):
         st.dataframe(peer_returns, hide_index=True, column_config=cols)
@@ -280,6 +291,8 @@ def render_bank_risk(table_md, *, preview=False):
               + "\n\n## Consumer and retail loan mix\n\n"
               "Holding-company balances before credit allowances. Portfolio classifications differ across issuers.\n\n"
               + table_md(loan_mix.iloc[:, [0, 2, 3, 4, 5]].round(2))
+              + "\n\n## Reported long-term debt costs\n\n" + debt_cost_scope
+              + "\n\n" + table_md(debt_cost.iloc[:, :5])
               + "\n\n## Issuer-reported margins and returns\n\n" + table_md(peer_returns)
               + "\n\n## Standardized regulatory capital\n\n" + table_md(peer_capital)
               + "\n\n## Nonaccrual and nonperforming loan balances\n\n" + table_md(problem_loans)

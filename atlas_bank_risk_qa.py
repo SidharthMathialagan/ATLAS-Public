@@ -222,3 +222,17 @@ class BankPeerLoanMixTests(unittest.TestCase):
                 self.assertEqual(retail + row["Other portfolio (USDm)"], total)
                 self.assertAlmostEqual(row["Consumer or retail share (%)"], 100 * retail / total)
                 self.assertTrue(row["SEC filing"].startswith("https://www.sec.gov/"))
+
+
+class BankPeerLongTermDebtCostTests(unittest.TestCase):
+    def test_rates_reconcile_to_reported_average_debt_and_interest(self):
+        from bank_risk_evidence import bank_peer_long_term_debt_cost_rows
+
+        rows = bank_peer_long_term_debt_cost_rows()
+        self.assertEqual({row["Quarter ended"] for row in rows}, {"2026-09-30"})
+        self.assertEqual([row["Reported annualized rate (%)"] for row in rows],
+                         [4.86, 4.95, 5.44, 5.40, 4.37])
+        for row, factor in zip(rows, (365 / 92, 365 / 92, 365 / 92, 4, 365 / 92), strict=True):
+            reconstructed = (row["Quarterly interest expense (USDm)"]
+                             / row["Average long-term debt (USDm)"] * factor * 100)
+            self.assertAlmostEqual(reconstructed, row["Reported annualized rate (%)"], delta=.025)

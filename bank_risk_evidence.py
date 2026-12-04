@@ -280,6 +280,29 @@ PEER_DEPOSIT_COST = (
 )
 
 
+def bank_peer_long_term_debt_cost_rows():
+    """Reported debt cost from each issuer's Q3 average balance and rate schedule."""
+    inputs = (
+        (380063, 4660, 4.86, "Consolidated average balance sheets, interest and rates, p. 191",
+         "VIE beneficial interests and trading liabilities appear separately."),
+        (247313, 3075, 4.95, "Table 6, Quarterly Average Balances and Interest Rates",
+         "Interest includes risk-management contracts. Certain structured notes appear separately."),
+        (177347, 2431, 5.44, "Average Balances and Interest Rates, long-term debt total",
+         "Excludes specified hybrid instruments and VIE beneficial interests."),
+        (179806, 2427, 5.40, "Table 2, Average Balances, Yields and Rates Paid",
+         "Long-term debt line. Short-term borrowing and securities financing appear separately."),
+        (56133, 617, 4.37, "Consolidated Daily Average Balance Sheet and Related Yields and Rates",
+         "Long-term debt line. Commercial paper and repurchase agreements are in short-term borrowing."),
+    )
+    return [
+        {"Holding company": name, "Quarter ended": "2026-09-30",
+         "Average long-term debt (USDm)": balance, "Quarterly interest expense (USDm)": expense,
+         "Reported annualized rate (%)": rate, "Source section": section,
+         "Issuer scope": scope, "SEC filing": source}
+        for (name, _, _, source), (balance, expense, rate, section, scope) in zip(PEERS, inputs, strict=True)
+    ]
+
+
 def bank_peer_deposit_cost_rows():
     return [
         {"Holding company": name, "Quarter ended": "2026-09-30",
