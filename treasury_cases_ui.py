@@ -26,7 +26,7 @@ from treasury_cases import (
 CUMULATIVE_TREASURY_MATURITIES = 1
 
 
-COMPARISON_REPORT_LABEL = "Treasury comparison"
+COMPARISON_MATURITY_HEADING = "Reported debt and maturity concentration"
 DEBT_INSTRUMENTS_GUIDE_TITLE = "Understand the Metrics · Debt instruments and maturity concentration"
 FX_EXPOSURE_GUIDE = (
     "Transaction exposure is the change in home-currency cash needed to make a foreign-currency payment. "
@@ -212,7 +212,7 @@ def render_treasury(table_md, *, preview=False):
             st.caption(rate_context)
         st.download_button("Download Treasury comparison (CSV)", frame.to_csv(index=False), "treasury_comparison.csv")
         report = (
-            f"# {name}\n\n{maturity_context}\n\n"
+            f"# {name}\n\n## {COMPARISON_MATURITY_HEADING}\n\n{maturity_context}\n\n"
             + table_md(frame.iloc[:, :6].round(2))
             + f"\n\n## Cash generation and investment\n\n{cash_context}\n\n"
             + table_md(frame.iloc[:, [0, 6, 7, 8]].round(2))
@@ -222,7 +222,7 @@ def render_treasury(table_md, *, preview=False):
             + "\n\n## Borrowing scope and original filings\n\n"
             + "\n".join(f"- [{row['Borrower']} original filing]({row['Source']}). {row['Maturity scope']}" for row in rows)
         )
-        download_treasury_report(COMPARISON_REPORT_LABEL, report, "ATLAS_treasury_comparison",
+        download_treasury_report("Treasury comparison", report, "ATLAS_treasury_comparison",
                                  company=name, ticker="Treasury", date="See borrower reporting dates",
                                  source="Original annual filings")
         return
