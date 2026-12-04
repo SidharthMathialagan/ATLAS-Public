@@ -9,7 +9,7 @@ from atlas_config import sec_contact
 from financial_engine import get_filing_html
 from treasury_filing import annual_maturity_candidates, financing_table_candidates, note_term_table_candidates
 
-from home_depot_credit import home_depot_comparison_row, render_home_depot
+from home_depot_credit import POST_SWAP_FLOATING_PRINCIPAL, home_depot_comparison_row, render_home_depot
 from report_pdf import build_research_pdf
 from treasury_covenants import (
     CAT_AGREEMENT, CAT_EQUITY, CAT_FILING, CAT_NET_WORTH_FLOOR, CAT_PENSION_AOCI,
@@ -26,6 +26,7 @@ from treasury_cases import (
 CUMULATIVE_TREASURY_MATURITIES = 1
 
 
+RATE_EXPOSURE_COMPARISON_TITLE = "Post-hedge interest-rate exposure"
 HISTORICAL_MATURITY_DOWNLOAD = "Download {borrower} reviewed maturities (CSV)"
 COMPARISON_MATURITY_HEADING = "Reported debt and maturity concentration"
 DEBT_INSTRUMENTS_GUIDE_TITLE = "Understand the Metrics · Debt instruments and maturity concentration"
@@ -211,15 +212,40 @@ def render_treasury(table_md, *, preview=False):
                 "floating principal. The issuer-reported sensitivity column is reserved for figures reported directly."
             )
             st.caption(rate_context)
-        st.download_button("Download Treasury comparison (CSV)", frame.to_csv(index=False), "treasury_comparison.csv")
+        rate_rows = pd.DataFrame([
+            {"Borrower": "Home Depot", "Post-hedge floating principal (USDm)": POST_SWAP_FLOATING_PRINCIPAL,
+             "Post-hedge floating share (%)": None,
+             "Exposure basis": "Disclosed floating principal after interest-rate swaps."},
+            {"Borrower": "Verizon", "Post-hedge floating principal (USDm)": None,
+             "Post-hedge floating share (%)": 21,
+             "Exposure basis": "Approximate complement of the issuer’s 79% fixed share after designated swaps."},
+            {"Borrower": "Walmart", "Post-hedge floating principal (USDm)": None,
+             "Post-hedge floating share (%)": 27,
+             "Exposure basis": "Issuer variable-rate exposure includes commercial paper and interest-rate swaps."},
+        ]).set_index("Borrower")
+        exposure = frame[["Borrower"]].join(rate_rows, on="Borrower")
+        exposure["Exposure basis"] = exposure["Exposure basis"].fillna("No matching reviewed floating exposure.")
+        rate_scope = (
+            "The reviewed post-hedge principal and shares retain each issuer’s borrowing scope. "
+            "A blank amount means the scope-matched exposure was unavailable. "
+            "A sensitivity also depends on balance, duration and rate assumptions."
+        )
+        st.subheader(RATE_EXPOSURE_COMPARISON_TITLE)
+        st.caption(rate_scope)
+        st.dataframe(exposure, hide_index=True)
+        export = frame.merge(exposure, on="Borrower", validate="one_to_one")
+        st.download_button("Download Treasury comparison (CSV)", export.to_csv(index=False),
+                           "treasury_comparison.csv", on_click="ignore")
         report = (
-            f"# {name}\n\n## {COMPARISON_MATURITY_HEADING}\n\n{maturity_context}\n\n"
+            f"# {name}\n\n## Reported debt and maturity concentration\n\n{maturity_context}\n\n"
             + table_md(frame.iloc[:, :6].round(2))
             + f"\n\n## Cash generation and investment\n\n{cash_context}\n\n"
             + table_md(frame.iloc[:, [0, 6, 7, 8]].round(2))
             + "\n\n## Reported financing evidence\n\n"
             + (rate_context + "\n\n" if rate_context else "")
             + table_md(frame.iloc[:, [0, 9, 10]].round(2).astype(object).fillna("Unavailable"))
+            + f"\n\n## Post-hedge interest-rate exposure\n\n{rate_scope}\n\n"
+            + table_md(exposure.astype(object).fillna("Unavailable"))
             + "\n\n## Borrowing scope and original filings\n\n"
             + "\n".join(f"- [{row['Borrower']} original filing]({row['Source']}). {row['Maturity scope']}" for row in rows)
         )

@@ -341,3 +341,32 @@ class ExxonPredecessorEvidenceTests(unittest.TestCase):
         self.assertEqual(row["Reported carrying debt (USDm)"], 43537)
         self.assertEqual(row["Current maturities included in notes and loans payable (rounded USDm)"], 6200)
         self.assertEqual(row["Precise noncurrent carry less rounded currency split (USDm)"], 41)
+
+
+class TreasuryComparisonReportTests(unittest.TestCase):
+    def test_pdf_keeps_first_maturity_table_for_all_five_borrowers(self):
+        from unittest.mock import patch
+
+        from reportlab.platypus import LongTable
+        from streamlit.testing.v1 import AppTest
+
+        app = AppTest.from_string(
+            "from credit_workspace import table_md\n"
+            "from treasury_cases_ui import render_treasury\n"
+            "render_treasury(table_md)"
+        ).run()
+        with patch("reportlab.platypus.LongTable", wraps=LongTable) as table:
+            app.selectbox[0].select("Reviewed Treasury borrowers comparison").run()
+        self.assertFalse(app.exception)
+        maturity_rows = table.call_args_list[0].args[0]
+        amounts = {(row[0].getPlainText(), row[-1].getPlainText()) for row in maturity_rows[1:]}
+        self.assertIn(("Verizon", "11.08"), amounts)
+        self.assertIn(("Union Pacific", "4.54"), amounts)
+        self.assertEqual(len(amounts), 5)
+        self.assertEqual(len(table.call_args_list), 4)
+        exposure = next(item.value.set_index("Borrower") for item in app.dataframe
+                        if "Post-hedge floating share (%)" in item.value)
+        self.assertEqual(exposure.loc["Home Depot", "Post-hedge floating principal (USDm)"], 5400)
+        self.assertEqual(exposure.loc["Verizon", "Post-hedge floating share (%)"], 21)
+        self.assertEqual(exposure.loc["Walmart", "Post-hedge floating share (%)"], 27)
+        self.assertTrue(exposure.loc[["Union Pacific", "NVIDIA"], "Post-hedge floating share (%)"].isna().all())
