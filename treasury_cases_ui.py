@@ -26,6 +26,7 @@ from treasury_cases import (
 CUMULATIVE_TREASURY_MATURITIES = 1
 
 
+HISTORICAL_TREASURY_REPORT = "historical Treasury evidence"
 COMPARISON_MATURITY_HEADING = "Reported debt and maturity concentration"
 DEBT_INSTRUMENTS_GUIDE_TITLE = "Understand the Metrics · Debt instruments and maturity concentration"
 FX_EXPOSURE_GUIDE = (
@@ -232,7 +233,8 @@ def render_treasury(table_md, *, preview=False):
     bridge = pd.DataFrame(case["bridge"], columns=["Carrying reconciliation item", "USDm"])
     st.subheader(f"{name} · {case['fiscal_label']} Treasury evidence")
     st.caption(case["scope"])
-    st.metric("First-year maturity share", f"{100 * case['maturities'][0] / frame['Reported maturity (USDm)'].sum():.2f}%")
+    maturity_share = 100 * case["maturities"][0] / frame["Reported maturity (USDm)"].sum()
+    st.metric("First-year maturity share", f"{maturity_share:.2f}%")
     st.dataframe(bridge, hide_index=True)
     st.write(f"Reported carrying value ${case['carrying']:,}m. "
              f"Difference after reconciliation ${case['carrying'] - bridge['USDm'].sum():,}m.")
@@ -243,6 +245,21 @@ def render_treasury(table_md, *, preview=False):
     st.write(case["comment"])
     st.markdown(f"[{case['fiscal_label']} Form 10-K · {case['note']}]({case['url']})")
     st.download_button("Download reviewed maturities (CSV)", frame.to_csv(index=False), f"{name}_maturities.csv")
+    historical_report = (
+        f"# {name} Treasury evidence\n\n"
+        f"## Debt carrying value\n\nReported carrying value is {case['carrying']:,} USDm. "
+        f"The reconciliation residual is {case['carrying'] - bridge['USDm'].sum():,} USDm.\n\n"
+        + table_md(bridge)
+        + f"\n\n## Disclosed repayments\n\n{case['scope']} "
+        f"The first maturity bucket represents {maturity_share:.2f}% of the disclosed schedule.\n\n"
+        + table_md(frame.drop(columns="Source"))
+        + f"\n\n{case['comment']}\n\n"
+        f"[{case['fiscal_label']} original Form 10-K · {case['note']}]({case['url']})"
+    )
+    download_treasury_report(HISTORICAL_TREASURY_REPORT, historical_report,
+                             f"ATLAS_{name.replace(' ', '_')}_historical_treasury",
+                             company=name, ticker=name, date=case["reporting_date"],
+                             source="Reviewed annual filing")
     if name == "NVIDIA":
         summary = nvidia_note_summary()
         note_frame = pd.DataFrame(NVIDIA_NOTES, columns=["Calendar maturity year", "Fixed coupon (%)",
