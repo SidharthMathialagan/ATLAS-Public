@@ -74,17 +74,24 @@ def reference_rate_sensitivity():
     })
 
 
+CUMULATIVE_HOME_DEPOT_MATURITIES = True
+
+
 def render_home_depot(table_md, *, preview=False, treasury=False):
     st.subheader("Home Depot · Debt structure and annual funding")
     st.caption("Fiscal 2025 Form 10-K · financial position 1 February 2026 · USD millions")
     debt = pd.DataFrame(debt_totals().items(), columns=["Reported or reconciled measure", "USDm"])
     schedule = pd.DataFrame({"Fiscal bucket": ["2026", "2027", "2028", "2029", "2030", "Thereafter"],
                              "Nonlease principal (USDm)": MATURITY, "Gross finance leases (USDm)": LEASES})
+    schedule["Cumulative nonlease principal (USDm)"] = schedule["Nonlease principal (USDm)"].cumsum()
+    schedule["Cumulative finance lease payments (USDm)"] = schedule["Gross finance leases (USDm)"].cumsum()
     short = pd.DataFrame(SENIOR_NOTES, columns=["Near-term senior note · coupon and maturity month",
                                               "Principal (USDm)", "Carrying value (USDm)"])
     st.dataframe(debt, hide_index=True)
     st.dataframe(short, hide_index=True)
     st.dataframe(schedule, hide_index=True)
+    st.caption("Cumulative figures add each fiscal bucket to all earlier buckets. Nonlease principal and "
+               "gross finance lease payments have separate totals. Thereafter includes the full remaining schedule.")
     maturity_range_text = ""
     if treasury or not preview:
         notes = home_depot_notes()

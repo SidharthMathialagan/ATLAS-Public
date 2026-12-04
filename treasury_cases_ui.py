@@ -23,7 +23,7 @@ from treasury_cases import (
 )
 
 
-TREASURY_COMPARISON_EDITION = 1
+CUMULATIVE_TREASURY_MATURITIES = 1
 
 
 def download_treasury_report(label, report, filename, *, company, ticker, date, source):
@@ -184,6 +184,7 @@ def render_treasury(table_md, *, preview=False):
         return
     case = CASES[name]
     frame = pd.DataFrame(evidence_rows(name))
+    frame["Cumulative reported maturity (USDm)"] = frame["Reported maturity (USDm)"].cumsum()
     bridge = pd.DataFrame(case["bridge"], columns=["Carrying reconciliation item", "USDm"])
     st.subheader(f"{name} · {case['fiscal_label']} Treasury evidence")
     st.caption(case["scope"])
@@ -193,6 +194,8 @@ def render_treasury(table_md, *, preview=False):
              f"Difference after reconciliation ${case['carrying'] - bridge['USDm'].sum():,}m.")
     st.bar_chart(frame.set_index("Period")["Reported maturity (USDm)"], y_label="USD millions")
     st.dataframe(frame, hide_index=True, column_config={"Source": st.column_config.LinkColumn()})
+    st.caption("The cumulative column adds the disclosed repayments through each bucket within this issuer’s "
+               "stated debt scope. Thereafter includes the rest of the disclosed schedule.")
     st.write(case["comment"])
     st.markdown(f"[{case['fiscal_label']} Form 10-K · {case['note']}]({case['url']})")
     st.download_button("Download reviewed maturities (CSV)", frame.to_csv(index=False), f"{name}_maturities.csv")

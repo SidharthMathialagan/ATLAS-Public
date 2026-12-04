@@ -26,7 +26,7 @@ def current_report_consumer(module):
     return module
 
 
-home_depot = current_report_consumer(current_module("home_depot_credit", "home_depot_comparison_row"))
+home_depot = current_report_consumer(current_module("home_depot_credit", "CUMULATIVE_HOME_DEPOT_MATURITIES"))
 bank = current_report_consumer(current_module("bank_risk_workspace", "WORKED_EXAMPLES_EDITION"))
 search = current_report_consumer(import_module("credit_search"))
 reverse = current_report_consumer(current_module("credit_reverse_ui", "REVERSE_DOWNLOAD_EDITION"))
@@ -37,13 +37,13 @@ if (credit.render_bank_risk is not bank.render_bank_risk
         or credit.render_reverse is not reverse.render_reverse
         or credit.build_research_pdf is not report.build_research_pdf):
     credit = reload(credit)
-treasury = current_module("treasury_cases_ui", "TREASURY_COMPARISON_EDITION")
+treasury = current_module("treasury_cases_ui", "CUMULATIVE_TREASURY_MATURITIES")
 if treasury.render_home_depot is not home_depot.render_home_depot:
     treasury = reload(treasury)
 
 st.set_page_config(page_title="ATLAS Credit Intelligence Public Preview", layout="wide")
 st.title("ATLAS")
-st.caption("Public Credit Preview · v2.4.0-preview.16")
+st.caption("Public Credit Preview · v2.4.0-preview.17")
 st.caption("Offline case manifest · Kroger, Walmart, Verizon, Home Depot, Union Pacific, Caterpillar, NVIDIA, ExxonMobil and JPMorgan. "
            "Live SEC and market-data retrieval are disabled.")
 workspace = st.radio("Public research workspace", ("Credit Intelligence", "Treasury & Debt Intelligence"),
