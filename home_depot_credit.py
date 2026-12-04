@@ -74,7 +74,7 @@ def reference_rate_sensitivity():
     })
 
 
-CUMULATIVE_HOME_DEPOT_MATURITIES = True
+HOME_DEPOT_PROSPECTUS_MATURITIES = True
 
 
 def render_home_depot(table_md, *, preview=False, treasury=False):
@@ -114,7 +114,8 @@ def render_home_depot(table_md, *, preview=False, treasury=False):
             st.write(maturity_range_text)
         st.caption(f"Fiscal 2026 principal is ${MATURITY[0]:,}m, or {MATURITY[0] / sum(MATURITY):.2%} of reported nonlease principal.")
         st.dataframe(pd.DataFrame([reviewed]), hide_index=True)
-        st.dataframe(note_frame, hide_index=True, column_config={"Source": st.column_config.LinkColumn()})
+        st.dataframe(note_frame, hide_index=True, column_config={"Source": st.column_config.LinkColumn(),
+                                    "Exact maturity source": st.column_config.LinkColumn()})
         st.download_button("Download reviewed notes (CSV)", note_frame.to_csv(index=False),
                            "ATLAS_HD_reviewed_notes.csv", "text/csv")
         if not preview:

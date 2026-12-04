@@ -51,7 +51,27 @@ TERMS = """3.00 Apr26 1300 1299
 5.30 Jun54 1500 1467
 3.50 Sep56 1000 975
 5.40 Jun64 500 488"""
-EXACT_DAYS = {"2028-09": 15, "2030-09": 15, "2035-09": 15}
+OFFERING_2016 = "https://www.sec.gov/Archives/edgar/data/354950/000119312516703362/d237853d424b2.htm"
+OFFERING_2023 = "https://www.sec.gov/Archives/edgar/data/354950/000119312523284420/d459566d424b2.htm"
+OFFERING_2024 = "https://www.sec.gov/Archives/edgar/data/354950/000110465924072914/tm2416003-3_424b2.htm"
+
+# Match coupon and maturity month together. Coupons repeat across the ledger.
+EXACT_MATURITIES = {
+    ("2.125", "Sep26"): (15, OFFERING_2016),
+    ("3.50", "Sep56"): (15, OFFERING_2016),
+    ("4.95", "Sep26"): (30, OFFERING_2023),
+    ("4.90", "Apr29"): (15, OFFERING_2023),
+    ("5.15", "Jun26"): (25, OFFERING_2024),
+    ("4.875", "Jun27"): (25, OFFERING_2024),
+    ("4.75", "Jun29"): (25, OFFERING_2024),
+    ("4.85", "Jun31"): (25, OFFERING_2024),
+    ("4.95", "Jun34"): (25, OFFERING_2024),
+    ("5.30", "Jun54"): (25, OFFERING_2024),
+    ("5.40", "Jun64"): (25, OFFERING_2024),
+    ("3.75", "Sep28"): (15, SOURCE),
+    ("3.95", "Sep30"): (15, SOURCE),
+    ("4.65", "Sep35"): (15, SOURCE),
+}
 
 
 def extract_note(label, principal, carrying):
@@ -71,10 +91,11 @@ def home_depot_notes():
         coupon, maturity, principal, carrying = line.split()
         month = next(name for name in MONTHS if name.startswith(maturity[:3]))
         row = extract_note(f"{coupon}% Senior notes due {month} 20{maturity[3:]}", int(principal), int(carrying))
-        day = EXACT_DAYS.get(row["Maturity month"]) if coupon in ("3.75", "3.95", "4.65") else None
+        day, term_source = EXACT_MATURITIES.get((coupon, maturity), (None, None))
         row.update({"Exact maturity date": f"{row['Maturity month']}-{day}" if day else None,
                     "Reporting date": "2026-02-01", "Filed": "2026-03-18",
-                    "Evidence": "Reviewed · Form 10-K Note 5", "Source": SOURCE})
+                    "Evidence": "Reviewed · Form 10-K Note 5", "Source": SOURCE,
+                    "Exact maturity source": term_source})
         result.append(row)
     return result
 

@@ -25,7 +25,11 @@ class InstrumentEvidenceTests(unittest.TestCase):
         self.assertEqual(len(notes), 43)
         self.assertEqual(sum(row["Principal (USDm)"] for row in notes), 48800)
         self.assertEqual(sum(row["Carrying value (USDm)"] for row in notes), 47748)
-        self.assertEqual(sum(bool(row["Exact maturity date"]) for row in notes), 3)
+        self.assertEqual(sum(bool(row["Exact maturity date"]) for row in notes), 14)
+        self.assertTrue(all(bool(row["Exact maturity date"]) == bool(row["Exact maturity source"]) for row in notes))
+        september_2026 = {row["Coupon (%)"]: row["Exact maturity date"] for row in notes
+                          if row["Maturity month"] == "2026-09"}
+        self.assertEqual(september_2026, {2.125: "2026-09-15", 4.95: "2026-09-30"})
         self.assertEqual(sum(row["Principal (USDm)"] for row in notes
                              if row["Maturity month"].startswith("2026-")), 4550)
 

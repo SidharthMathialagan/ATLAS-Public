@@ -13,7 +13,7 @@ def current_module(name, required):
 
 # Load dependencies in order to recover from a retained prior deployment.
 current_module("borrower_scenarios", "integrated_refinancing")
-current_module("treasury_debt", "note_maturity_bounds")
+current_module("treasury_debt", "EXACT_MATURITIES")
 current_module("treasury_filing", "note_term_table_candidates")
 current_module("bank_risk_evidence", "bank_peer_deposit_cost_rows")
 current_module("treasury_cases", "COMPARISON_INCLUDES_CASH_INPUTS")
@@ -26,7 +26,7 @@ def current_report_consumer(module):
     return module
 
 
-home_depot = current_report_consumer(current_module("home_depot_credit", "CUMULATIVE_HOME_DEPOT_MATURITIES"))
+home_depot = current_report_consumer(current_module("home_depot_credit", "HOME_DEPOT_PROSPECTUS_MATURITIES"))
 bank = current_report_consumer(current_module("bank_risk_workspace", "WORKED_EXAMPLES_EDITION"))
 search = current_report_consumer(import_module("credit_search"))
 reverse = current_report_consumer(current_module("credit_reverse_ui", "REVERSE_DOWNLOAD_EDITION"))
@@ -43,7 +43,7 @@ if treasury.render_home_depot is not home_depot.render_home_depot:
 
 st.set_page_config(page_title="ATLAS Credit Intelligence Public Preview", layout="wide")
 st.title("ATLAS")
-st.caption("Public Credit Preview · v2.4.0-preview.18")
+st.caption("Public Credit Preview · v2.4.0-preview.19")
 st.caption("Offline case manifest · Kroger, Walmart, Verizon, Home Depot, Union Pacific, Caterpillar, NVIDIA, ExxonMobil and JPMorgan. "
            "Live SEC and market-data retrieval are disabled.")
 workspace = st.radio("Public research workspace", ("Credit Intelligence", "Treasury & Debt Intelligence"),
