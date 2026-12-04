@@ -22,6 +22,9 @@ from treasury_cases import (
 )
 
 
+WORKED_EXAMPLES_EDITION = 1
+
+
 def render_cat_covenants():
     st.subheader("Caterpillar and Cat Financial · facility covenants")
     st.caption("31 December 2025 · separate borrower perimeters · USD millions unless stated")
@@ -55,6 +58,11 @@ def render_cat_covenants():
             Parent_equity_change_USDm=equity_change, Excluded_pension_AOCI_change_USDm=pension_change,
             CFSC_numerator_change_pct=cfsc_profit, CFSC_interest_change_pct=interest,
             Agreement=CAT_AGREEMENT, Filing=CAT_FILING).to_csv(index=False), "ATLAS_CAT_covenant_sensitivity.csv")
+    with st.expander("Understand the Metrics · Covenant headroom"):
+        st.write("A maintenance covenant is a test defined by a credit agreement. For a minimum coverage "
+                 "requirement of 1.25×, a measured 1.60× gives 0.35× of headroom. Use the agreement’s "
+                 "definitions, borrower group and measurement dates. A ratio from published statements "
+                 "can differ when the agreement excludes particular items or averages balances.")
     st.download_button("Download covenant evidence (CSV)", evidence.to_csv(index=False), "ATLAS_CAT_covenant_evidence.csv")
 
 
@@ -261,6 +269,16 @@ def render_treasury(table_md, *, preview=False):
                  "For example, $2bn due next year out of $20bn is 10%. "
                  "The measure indicates how much repayment is concentrated near term. "
                  "Cash availability and committed financing determine how easily that amount can be funded.")
+    with st.expander("Understand the Metrics · Refinancing, fees and accessible cash"):
+        st.write("Refinancing replaces an obligation coming due with new borrowing. For example, issuing "
+                 "$100m at a 6% coupon creates $6m of annual interest. If it is outstanding for half the "
+                 "first year, the model charges $3m of transition interest. A 1% upfront fee uses another "
+                 "$1m of cash, leaving $96m of the $100m available after those two costs.")
+        st.write("Annual coverage divides cash available for debt service by the modeled debt payments. "
+                 "The funding bridge also includes opening usable cash, net issuance and accessible facilities. "
+                 "A company can have coverage below 1× and still meet payments if it has cash or can borrow. "
+                 "A full-year bridge can miss a shortfall before cash arrives, and an assumed facility draw "
+                 "depends on actual availability and lender terms.")
     with st.expander("Conditional annual refinancing and operating stress"):
         st.caption("Supply pre-interest operating cash before incremental stress and cash investment. Include omitted "
                    "obligations in other uses. Net accessible funding of any commercial-paper support. "

@@ -52,6 +52,9 @@ def funding_report_tables(peer_funding):
     return peer_funding.drop(columns=liabilities), peer_funding[[*sources[:2], *liabilities, sources[2]]]
 
 
+WORKED_EXAMPLES_EDITION = 1
+
+
 def render_bank_risk(table_md, *, preview=False):
     st.subheader("Bank Risk Intelligence · JPMorgan Chase & Co.")
     st.caption("Consolidated bank holding company · Q3 2026 earnings exhibit filed 13 October 2026 · unaudited")
@@ -241,6 +244,14 @@ def render_bank_risk(table_md, *, preview=False):
         st.write("Net interest income is interest earned less interest paid. Growth can come from volumes, yields or funding costs. "
                  "Provisions are accounting estimates of credit losses, while net charge-offs reflect loans written off after recoveries. "
                  "CET1 compares qualifying regulatory capital with risk-weighted assets. The reported ratio alone cannot tell you how a funding shock affects capital.")
+        st.write("For example, $5m of interest earned and $2m paid produces $3m of net interest income. "
+                 "$4m of write-offs less $1m of recoveries produces $3m of net charge-offs. "
+                 "If $100m of deposits reprices 1 percentage point higher for a quarter, the added "
+                 "interest cost is about $0.25m using a quarter-year convention and an unchanged balance.")
+        st.write("A bank with $12m of qualifying CET1 capital and $100m of risk-weighted assets has a "
+                 "12% CET1 ratio. A funding shock can affect earnings, asset values and the size of the balance "
+                 "sheet. Recalculating regulatory capital requires assumptions for those effects and for "
+                 "what qualifies as capital under the applicable rules.")
     url = sources["Filing URL"].iat[0]
     funding_overview, wholesale_funding = funding_report_tables(peer_funding)
     report = ("# ATLAS bank earnings and risk analysis\n\nJPMorgan Chase & Co. consolidated holding company · "
