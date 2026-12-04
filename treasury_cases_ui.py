@@ -26,7 +26,7 @@ from treasury_cases import (
 CUMULATIVE_TREASURY_MATURITIES = 1
 
 
-HISTORICAL_TREASURY_REPORT = "historical Treasury evidence"
+HISTORICAL_MATURITY_DOWNLOAD = "Download {borrower} reviewed maturities (CSV)"
 COMPARISON_MATURITY_HEADING = "Reported debt and maturity concentration"
 DEBT_INSTRUMENTS_GUIDE_TITLE = "Understand the Metrics · Debt instruments and maturity concentration"
 FX_EXPOSURE_GUIDE = (
@@ -47,14 +47,14 @@ def render_fx_guide():
 
 
 def download_treasury_report(label, report, filename, *, company, ticker, date, source):
-    st.download_button(f"Download {label} (Markdown)", report, f"{filename}.md", "text/markdown")
+    st.download_button(f"Download {label} (Markdown)", report, f"{filename}.md", "text/markdown", on_click="ignore")
     try:
         pdf = build_research_pdf(report, company=company, ticker=ticker, source=source,
                                  latest_session=date, report_title=label.title())
     except ImportError:
         st.info("Install the PDF reporting dependency to enable PDF exports.")
     else:
-        st.download_button(f"Download {label} (PDF)", pdf, f"{filename}.pdf", "application/pdf")
+        st.download_button(f"Download {label} (PDF)", pdf, f"{filename}.pdf", "application/pdf", on_click="ignore")
 
 
 def render_cat_covenants(table_md):
@@ -244,7 +244,8 @@ def render_treasury(table_md, *, preview=False):
                "stated debt scope. Thereafter includes the rest of the disclosed schedule.")
     st.write(case["comment"])
     st.markdown(f"[{case['fiscal_label']} Form 10-K · {case['note']}]({case['url']})")
-    st.download_button("Download reviewed maturities (CSV)", frame.to_csv(index=False), f"{name}_maturities.csv")
+    st.download_button(HISTORICAL_MATURITY_DOWNLOAD.format(borrower=name), frame.to_csv(index=False),
+                       f"{name}_maturities.csv", on_click="ignore")
     historical_report = (
         f"# {name} Treasury evidence\n\n"
         f"## Debt carrying value\n\nReported carrying value is {case['carrying']:,} USDm. "
@@ -256,7 +257,7 @@ def render_treasury(table_md, *, preview=False):
         + f"\n\n{case['comment']}\n\n"
         f"[{case['fiscal_label']} original Form 10-K · {case['note']}]({case['url']})"
     )
-    download_treasury_report(HISTORICAL_TREASURY_REPORT, historical_report,
+    download_treasury_report(f"{name} historical Treasury evidence", historical_report,
                              f"ATLAS_{name.replace(' ', '_')}_historical_treasury",
                              company=name, ticker=name, date=case["reporting_date"],
                              source="Reviewed annual filing")
