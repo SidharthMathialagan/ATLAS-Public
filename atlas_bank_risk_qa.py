@@ -236,3 +236,16 @@ class BankPeerLongTermDebtCostTests(unittest.TestCase):
             reconstructed = (row["Quarterly interest expense (USDm)"]
                              / row["Average long-term debt (USDm)"] * factor * 100)
             self.assertAlmostEqual(reconstructed, row["Reported annualized rate (%)"], delta=.025)
+
+
+class BankPeerNSFRTests(unittest.TestCase):
+    def test_matched_june_scopes_and_reported_rounding(self):
+        from bank_risk_evidence import bank_peer_nsfr_rows
+
+        rows = bank_peer_nsfr_rows()
+        self.assertEqual({row["Quarter ended"] for row in rows}, {"2026-06-30"})
+        self.assertEqual([row["Reported NSFR (%)"] for row in rows], [112.0, 117.1, 111.0, 122.0])
+        for row in rows:
+            check = (100 * row["Weighted available stable funding (USDm)"]
+                     / row["Weighted required stable funding (USDm)"])
+            self.assertAlmostEqual(check, row["Reported NSFR (%)"], delta=.5)

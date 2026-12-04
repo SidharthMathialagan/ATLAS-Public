@@ -5,7 +5,7 @@ import pandas as pd
 import streamlit as st
 
 from bank_risk_evidence import (
-    JPM, JPM_FACTS, PEERS, bank_peer_capital_rows, bank_peer_deposit_cost_rows, bank_peer_deposit_rows, bank_peer_wholesale_funding_rows, bank_peer_liquidity_rows, bank_peer_long_term_debt_cost_rows, bank_peer_loan_loss_rows, bank_peer_loan_mix_rows, bank_peer_operating_rows, bank_peer_problem_loan_rows, bank_peer_return_rows, conditional_cet1, conditional_deposit_runoff, deposit_cost_sensitivity,
+    JPM, JPM_FACTS, PEERS, bank_peer_capital_rows, bank_peer_deposit_cost_rows, bank_peer_deposit_rows, bank_peer_wholesale_funding_rows, bank_peer_liquidity_rows, bank_peer_long_term_debt_cost_rows, bank_peer_nsfr_rows, bank_peer_loan_loss_rows, bank_peer_loan_mix_rows, bank_peer_operating_rows, bank_peer_problem_loan_rows, bank_peer_return_rows, conditional_cet1, conditional_deposit_runoff, deposit_cost_sensitivity,
 )
 from report_pdf import build_research_pdf
 
@@ -177,6 +177,19 @@ def render_bank_risk(table_md, *, preview=False):
                    "can include assets unavailable for immediate sale.")
         st.download_button("Download bank peer balance-sheet funding (CSV)",
                            peer_funding.to_csv(index=False), "ATLAS_bank_peer_funding.csv", "text/csv")
+    nsfr = pd.DataFrame(bank_peer_nsfr_rows())
+    nsfr_scope = (
+        "June holding-company disclosures are presented separately from September compliance statements. "
+        "NSFR measures stable funding available against stable funding required over one year. The reported "
+        "quarterly ratio may differ from dividing the displayed average balances, especially when the issuer "
+        "averages daily ratios. A matching U.S. Bancorp numerical disclosure has yet to be verified."
+    )
+    with st.expander("Reported bank net stable funding ratios · June 2026"):
+        st.caption(nsfr_scope)
+        st.dataframe(nsfr, hide_index=True,
+                     column_config={"Regulatory disclosure": st.column_config.LinkColumn("Original disclosure")})
+        st.download_button("Download reviewed NSFR comparison (CSV)", nsfr.to_csv(index=False),
+                           "ATLAS_bank_peer_nsfr.csv", "text/csv", on_click="ignore")
     peer_liquidity = pd.DataFrame(bank_peer_liquidity_rows())
     with st.expander("Bank peer regulatory liquidity · Q3 2026"):
         st.dataframe(peer_liquidity, hide_index=True, column_config=cols)
@@ -297,6 +310,12 @@ def render_bank_risk(table_md, *, preview=False):
               + "\n\n## Standardized regulatory capital\n\n" + table_md(peer_capital)
               + "\n\n## Nonaccrual and nonperforming loan balances\n\n" + table_md(problem_loans)
               + "\n\n## Reported regulatory liquidity\n\n" + table_md(peer_liquidity)
+              + "\n\n## Reported net stable funding ratios · June 2026\n\n" + nsfr_scope
+              + "\n\n" + table_md(nsfr.iloc[:, :5])
+              + "\n\n" + "\n".join(
+                  f"- [{row['Holding company']} regulatory disclosure]({row['Regulatory disclosure']})"
+                  for _, row in nsfr.iterrows()
+              )
               + "\n\n## Balance-sheet funding comparison\n\n" + table_md(funding_overview)
               + "\n\n## Reported wholesale funding\n\n"
               "Securities financing uses each issuer’s separate balance-sheet line and can include "

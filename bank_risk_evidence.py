@@ -280,6 +280,24 @@ PEER_DEPOSIT_COST = (
 )
 
 
+def bank_peer_nsfr_rows():
+    """June 2026 consolidated holding-company regulatory disclosures."""
+    disclosures = {
+        0: (2600532, 2328992, 112.0, "https://jpmorganchaseco.gcs-web.com/static-files/ed41e264-ff8b-4fb7-ac04-362871839f5c"),
+        1: (1973940, 1685468, 117.1, "https://d1io3yog0oux5.cloudfront.net/_b490940a6bf32fa6249f5bfc0a2513eb/bankofamerica/db/879/10597/pdf/1Q+and+2Q+2026+Pillar+3+U.S.+Net+Stable+Funding+Ratio+Disclosure+-+++Final_ADA.pdf"),
+        2: (1351857, 1217967, 111.0, "https://www.citigroup.com/rcs/citigpa/storage/public/q2-2026-nsfr-public-disclosure.pdf"),
+        3: (1345141, 1105236, 122.0, "https://www.wellsfargo.com/assets/pdf/about/investor-relations/basel-disclosures/2026-q1-q2-nsfr-disclosure.pdf"),
+    }
+    return [
+        {"Holding company": name, "Quarter ended": "2026-06-30",
+         "Weighted available stable funding (USDm)": available,
+         "Weighted required stable funding (USDm)": required,
+         "Reported NSFR (%)": rate, "Regulatory disclosure": source}
+        for index, (available, required, rate, source) in disclosures.items()
+        for name in (PEERS[index][0],)
+    ]
+
+
 def bank_peer_long_term_debt_cost_rows():
     """Reported debt cost from each issuer's Q3 average balance and rate schedule."""
     inputs = (
