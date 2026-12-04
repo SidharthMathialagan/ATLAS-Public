@@ -58,7 +58,7 @@ CASES = {
     "Walmart": {
         "reporting_date": "2026-01-31", "first_year": 2027, "fiscal_label": "FY2026",
         "url": "https://www.sec.gov/Archives/edgar/data/104169/000010416926000055/wmt-20260131.htm",
-        "note": "Notes 4–5 · Borrowings; Item 7 · Liquidity; Item 7A · Market Risk",
+        "note": "Note 5 · Borrowings; Item 7 · Liquidity; Item 7A · Market Risk",
         "carrying": 38166, "bridge": (("Current long-term debt", 3542), ("Noncurrent long-term debt", 34624)),
         "maturities": (3542, 3237, 3389, 2143, 2600, 23255),
         "scope": "Issuer annual long-term debt schedule ties to carrying value. Short-term borrowings and leases are separate.",

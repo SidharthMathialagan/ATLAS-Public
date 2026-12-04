@@ -26,6 +26,7 @@ from treasury_cases import (
 CUMULATIVE_TREASURY_MATURITIES = 1
 
 
+WALMART_FACILITY_TITLE = "U.S. commercial paper backup facilities"
 RATE_EXPOSURE_COMPARISON_TITLE = "Post-hedge interest-rate exposure"
 HISTORICAL_MATURITY_DOWNLOAD = "Download {borrower} reviewed maturities (CSV)"
 COMPARISON_MATURITY_HEADING = "Reported debt and maturity concentration"
@@ -272,6 +273,22 @@ def render_treasury(table_md, *, preview=False):
     st.markdown(f"[{case['fiscal_label']} Form 10-K · {case['note']}]({case['url']})")
     st.download_button(HISTORICAL_MATURITY_DOWNLOAD.format(borrower=name), frame.to_csv(index=False),
                        f"{name}_maturities.csv", on_click="ignore")
+    walmart_facility_section = ""
+    if name == "Walmart":
+        facilities = pd.DataFrame(
+            [("Five-year", 5000, 0, "April 2030"), ("364-day", 10000, 0, "April 2026")],
+            columns=["US credit facility", "Commitment (USDm)", "Drawn (USDm)", "Reported expiry"],
+        )
+        facility_scope = (
+            "The January 31, 2026 snapshot reports $15.0bn committed and undrawn to support commercial paper. "
+            "The $10.0bn facility had an April 2026 expiry at that date. Note 5 gives SOFR plus 45 basis points "
+            "and commitment fees of 1.5 to 4.0 basis points. The terms and inputs needed to calculate "
+            "secured-debt covenant headroom independently are unavailable in the reviewed filings."
+        )
+        walmart_facility_section = (
+            f"\n\n## {WALMART_FACILITY_TITLE}\n\n{facility_scope}\n\n"
+            + table_md(facilities)
+        )
     historical_report = (
         f"# {name} Treasury evidence\n\n"
         f"## Debt carrying value\n\nReported carrying value is {case['carrying']:,} USDm. "
@@ -282,6 +299,7 @@ def render_treasury(table_md, *, preview=False):
         + table_md(frame.drop(columns="Source"))
         + f"\n\n{case['comment']}\n\n"
         f"[{case['fiscal_label']} original Form 10-K · {case['note']}]({case['url']})"
+        + walmart_facility_section
     )
     download_treasury_report(f"{name} historical Treasury evidence", historical_report,
                              f"ATLAS_{name.replace(' ', '_')}_historical_treasury",
@@ -374,7 +392,7 @@ def render_treasury(table_md, *, preview=False):
             report = (
                 "# Walmart | Gross currency translation\n\n"
                 "## Filing evidence and selected FX assumptions\n\n"
-                f"[FY2026 Form 10-K · Notes 4 and 7]({case['url']})\n\n"
+                f"[FY2026 Form 10-K · Notes 5 and 7]({case['url']})\n\n"
                 f"Gross reporting-currency change before hedging: {gross_change:,.2f} USDm. "
                 "Positive shocks increase the USD equivalent. Matched instrument and swap terms are "
                 "required to measure net exposure or actual cash flows.\n\n"
@@ -391,8 +409,8 @@ def render_treasury(table_md, *, preview=False):
             st.write("NVIDIA reports compliance with nonfinancial covenants under its outstanding notes at "
                      "25 January 2026. This instrument perimeter has no published financial test in Note 11.")
         elif name == "Walmart":
-            st.write("Walmart identifies a secured-debt restriction in its committed U.S. lines. "
-                     "This reviewed filing case does not establish an applicable calculation or headroom.")
+            st.write(facility_scope)
+            st.dataframe(facilities, hide_index=True)
         else:
             st.write("Union Pacific reports compliance with the adjusted debt-to-EBITDA maintenance test "
                      "at 31 December 2025. Its defined debt was approximately $33.5bn, against disclosed capacity of $47.7bn. "

@@ -16,7 +16,9 @@ current_module("borrower_scenarios", "integrated_refinancing")
 current_module("treasury_debt", "EXACT_MATURITIES")
 current_module("treasury_filing", "note_term_table_candidates")
 current_module("bank_risk_evidence", "bank_peer_nsfr_rows")
-current_module("treasury_cases", "COMPARISON_INCLUDES_CASH_INPUTS")
+treasury_data = current_module("treasury_cases", "COMPARISON_INCLUDES_CASH_INPUTS")
+if not treasury_data.CASES["Walmart"]["note"].startswith("Note 5"):
+    treasury_data = reload(treasury_data)
 report = current_module("report_pdf", "filing_table_label")
 
 
@@ -37,13 +39,14 @@ if (credit.render_bank_risk is not bank.render_bank_risk
         or credit.render_reverse is not reverse.render_reverse
         or credit.build_research_pdf is not report.build_research_pdf):
     credit = reload(credit)
-treasury = current_module("treasury_cases_ui", "RATE_EXPOSURE_COMPARISON_TITLE")
-if treasury.render_home_depot is not home_depot.render_home_depot:
+treasury = current_module("treasury_cases_ui", "WALMART_FACILITY_TITLE")
+if (treasury.render_home_depot is not home_depot.render_home_depot
+        or treasury.CASES is not treasury_data.CASES):
     treasury = reload(treasury)
 
 st.set_page_config(page_title="ATLAS Credit Intelligence Public Preview", layout="wide")
 st.title("ATLAS")
-st.caption("Public Credit Preview · v2.4.0-preview.31")
+st.caption("Public Credit Preview · v2.4.0-preview.32")
 st.caption("Reviewed historical filings and conditional scenarios. Live SEC and market-data retrieval are disabled.")
 with st.expander("Find a case by company or analysis"):
     st.markdown(
