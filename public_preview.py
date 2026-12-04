@@ -43,9 +43,23 @@ if treasury.render_home_depot is not home_depot.render_home_depot:
 
 st.set_page_config(page_title="ATLAS Credit Intelligence Public Preview", layout="wide")
 st.title("ATLAS")
-st.caption("Public Credit Preview · v2.4.0-preview.20")
-st.caption("Offline case manifest · Kroger, Walmart, Verizon, Home Depot, Union Pacific, Caterpillar, NVIDIA, ExxonMobil and JPMorgan. "
-           "Live SEC and market-data retrieval are disabled.")
+st.caption("Public Credit Preview · v2.4.0-preview.21")
+st.caption("Reviewed historical filings and conditional scenarios. Live SEC and market-data retrieval are disabled.")
+with st.expander("Find a case by company or analysis"):
+    st.markdown(
+        "**Credit Intelligence**\n\n"
+        "- **Kroger** · Cash-flow timing, liquidity, covenant evidence and reverse stress.\n"
+        "- **Walmart and Verizon** · Historical credit snapshots and a cash reinvestment comparison.\n"
+        "- **Home Depot** · Debt structure, rate sensitivity and conditional refinancing.\n"
+        "- **JPMorgan** · Earnings sensitivity and five-bank comparisons of profitability, loan quality, funding, "
+        "capital and regulatory liquidity.\n\n"
+        "**Treasury & Debt Intelligence**\n\n"
+        "- **Home Depot, Verizon, Union Pacific, Walmart and NVIDIA** · Reviewed maturity schedules and "
+        "issuer-specific funding analysis. The expanded comparison shows cash generation and maturity concentration.\n"
+        "- **Verizon and Walmart** · Gross currency illustrations using analyst-defined shocks.\n"
+        "- **Caterpillar and Cat Financial** · Separate borrower covenant evidence and conditional sensitivity.\n"
+        "- **ExxonMobil predecessor** · Historical debt evidence and gross currency translation."
+    )
 workspace = st.radio("Public research workspace", ("Credit Intelligence", "Treasury & Debt Intelligence"),
                      horizontal=True)
 if workspace == "Treasury & Debt Intelligence":
