@@ -249,3 +249,28 @@ class BankPeerNSFRTests(unittest.TestCase):
             check = (100 * row["Weighted available stable funding (USDm)"]
                      / row["Weighted required stable funding (USDm)"])
             self.assertAlmostEqual(check, row["Reported NSFR (%)"], delta=.5)
+
+
+class FiledCapitalHeadroomTests(unittest.TestCase):
+    def test_q3_headroom_uses_holding_company_standardized_requirements(self):
+        from bank_risk_evidence import PEERS, USB_CET1_REQUIREMENT_SOURCE
+
+        self.assertEqual([requirement for _, _, requirement, _ in PEERS],
+                         [11.5, 10.0, 11.6, 8.50, 7.1])
+        self.assertEqual([round(ratio - requirement, 2) for _, ratio, requirement, _ in PEERS],
+                         [2.50, .90, 1.17, 1.53, 3.70])
+        self.assertTrue(USB_CET1_REQUIREMENT_SOURCE.endswith("/exhibit991-ccar2026relea.htm"))
+
+
+class BankPeerShortTermCostTests(unittest.TestCase):
+    def test_source_lines_retain_scope_and_annualized_rate(self):
+        from bank_risk_evidence import bank_peer_short_term_cost_rows
+
+        rows = bank_peer_short_term_cost_rows()
+        self.assertEqual([row["Reported annualized rate (%)"] for row in rows],
+                         [4.00, 4.35, 5.14, 4.08, 4.58])
+        self.assertIn("repos", rows[-1]["Funding scope"])
+        self.assertIn("appear separately", rows[0]["Funding scope"])
+        for row in rows:
+            check = 100 * row["Quarterly interest expense (USDm)"] / row["Reported average balance (USDm)"] * 365 / 92
+            self.assertAlmostEqual(check, row["Reported annualized rate (%)"], delta=.03)

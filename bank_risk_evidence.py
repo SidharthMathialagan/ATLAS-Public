@@ -300,6 +300,26 @@ def bank_peer_nsfr_rows():
     ]
 
 
+def bank_peer_short_term_cost_rows():
+    """Original Q3 average-balance lines with issuer-specific funding perimeters."""
+    lines = (
+        (58618, 590, 4.00, "Short-term borrowings", "Federal funds and securities financing appear separately."),
+        (204194, 2239, 4.35, "Short-term borrowings and other interest-bearing liabilities",
+         "Includes other interest-bearing liabilities. Federal funds and securities financing appear separately."),
+        (174829, 2267, 5.14, "Short-term borrowings and other interest-bearing liabilities",
+         "Total of U.S. and non-U.S. offices. Securities financing appears separately."),
+        (37444, 385, 4.08, "Short-term borrowings", "Federal funds and securities financing appear separately."),
+        (17158, 198, 4.58, "Total short-term borrowings",
+         "Includes federal funds purchased, repos, commercial paper and other short-term borrowings."),
+    )
+    return [
+        {"Holding company": name, "Quarter ended": "2026-09-30",
+         "Reported average balance (USDm)": balance, "Quarterly interest expense (USDm)": expense,
+         "Reported annualized rate (%)": rate, "Issuer line": label, "Funding scope": scope, "SEC filing": source}
+        for (name, _, _, source), (balance, expense, rate, label, scope) in zip(PEERS, lines, strict=True)
+    ]
+
+
 def bank_peer_long_term_debt_cost_rows():
     """Reported debt cost from each issuer's Q3 average balance and rate schedule."""
     inputs = (

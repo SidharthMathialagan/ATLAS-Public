@@ -5,7 +5,7 @@ import pandas as pd
 import streamlit as st
 
 from bank_risk_evidence import (
-    JPM, JPM_FACTS, PEERS, USB_CET1_REQUIREMENT_SOURCE, bank_peer_capital_rows, bank_peer_deposit_cost_rows, bank_peer_deposit_rows, bank_peer_wholesale_funding_rows, bank_peer_liquidity_rows, bank_peer_long_term_debt_cost_rows, bank_peer_nsfr_rows, bank_peer_loan_loss_rows, bank_peer_loan_mix_rows, bank_peer_operating_rows, bank_peer_problem_loan_rows, bank_peer_return_rows, conditional_cet1, conditional_deposit_runoff, deposit_cost_sensitivity,
+    JPM, JPM_FACTS, PEERS, USB_CET1_REQUIREMENT_SOURCE, bank_peer_capital_rows, bank_peer_deposit_cost_rows, bank_peer_deposit_rows, bank_peer_wholesale_funding_rows, bank_peer_liquidity_rows, bank_peer_long_term_debt_cost_rows, bank_peer_short_term_cost_rows, bank_peer_nsfr_rows, bank_peer_loan_loss_rows, bank_peer_loan_mix_rows, bank_peer_operating_rows, bank_peer_problem_loan_rows, bank_peer_return_rows, conditional_cet1, conditional_deposit_runoff, deposit_cost_sensitivity,
 )
 from report_pdf import build_research_pdf
 
@@ -138,6 +138,17 @@ def render_bank_risk(table_md, *, preview=False):
                    "wholesale exposure. This view does not establish a uniform C&I or commercial real estate comparison.")
         st.download_button("Download bank peer loan mix (CSV)", loan_mix.to_csv(index=False),
                            "ATLAS_bank_peer_loan_mix.csv", "text/csv", on_click="ignore")
+    short_term_cost = pd.DataFrame(bank_peer_short_term_cost_rows())
+    short_term_scope = (
+        "Each rate applies to the listed line in that bank’s quarterly average-balance schedule. "
+        "Some lines include securities financing or other interest-bearing liabilities. "
+        "Differences in those balances and in netting conventions prevent a uniform cost ranking."
+    )
+    with st.expander("Bank reported short-term funding costs · Q3 2026"):
+        st.caption(short_term_scope)
+        st.dataframe(short_term_cost, hide_index=True, column_config=cols)
+        st.download_button("Download reported short-term funding costs (CSV)", short_term_cost.to_csv(index=False),
+                           "ATLAS_bank_short_term_funding_costs.csv", "text/csv", on_click="ignore")
     debt_cost = pd.DataFrame(bank_peer_long_term_debt_cost_rows())
     debt_cost_scope = (
         "The reported annualized rate describes interest on the issuer’s average long-term debt for the quarter. "
@@ -314,6 +325,12 @@ def render_bank_risk(table_md, *, preview=False):
               + "\n\n## Consumer and retail loan mix\n\n"
               "Holding-company balances before credit allowances. Portfolio classifications differ across issuers.\n\n"
               + table_md(loan_mix.iloc[:, [0, 2, 3, 4, 5]].round(2))
+              + "\n\n## Reported short-term funding cost evidence\n\n" + short_term_scope
+              + "\n\n" + table_md(short_term_cost.iloc[:, :5])
+              + "\n\n" + "\n".join(
+                  f"- {row['Holding company']} · {row['Issuer line']}. {row['Funding scope']}"
+                  for _, row in short_term_cost.iterrows()
+              )
               + "\n\n## Reported long-term debt costs\n\n" + debt_cost_scope
               + "\n\n" + table_md(debt_cost.iloc[:, :5])
               + "\n\n## Issuer-reported margins and returns\n\n" + table_md(peer_returns)
