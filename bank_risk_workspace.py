@@ -5,7 +5,7 @@ import pandas as pd
 import streamlit as st
 
 from bank_risk_evidence import (
-    JPM, JPM_FACTS, PEERS, bank_peer_capital_rows, bank_peer_deposit_cost_rows, bank_peer_deposit_rows, bank_peer_wholesale_funding_rows, bank_peer_liquidity_rows, bank_peer_long_term_debt_cost_rows, bank_peer_nsfr_rows, bank_peer_loan_loss_rows, bank_peer_loan_mix_rows, bank_peer_operating_rows, bank_peer_problem_loan_rows, bank_peer_return_rows, conditional_cet1, conditional_deposit_runoff, deposit_cost_sensitivity,
+    JPM, JPM_FACTS, PEERS, USB_CET1_REQUIREMENT_SOURCE, bank_peer_capital_rows, bank_peer_deposit_cost_rows, bank_peer_deposit_rows, bank_peer_wholesale_funding_rows, bank_peer_liquidity_rows, bank_peer_long_term_debt_cost_rows, bank_peer_nsfr_rows, bank_peer_loan_loss_rows, bank_peer_loan_mix_rows, bank_peer_operating_rows, bank_peer_problem_loan_rows, bank_peer_return_rows, conditional_cet1, conditional_deposit_runoff, deposit_cost_sensitivity,
 )
 from report_pdf import build_research_pdf
 
@@ -82,6 +82,15 @@ def render_bank_risk(table_md, *, preview=False):
                  "The filed LCR uses regulatory outflows and eligible liquid assets at the indicated entity.")
         st.caption("Review transferability and borrowing haircuts before treating liquid assets as available cash.")
     peer = pd.DataFrame(PEERS, columns=["Holding company", "Standardized CET1 (%)", "Filed CET1 requirement (%)", "SEC filing"])
+    peer["Headroom vs filed requirement (pp)"] = (
+        peer["Standardized CET1 (%)"] - peer["Filed CET1 requirement (%)"]
+    ).round(2)
+    usb_requirement = f"[U.S. Bancorp filed capital requirement]({USB_CET1_REQUIREMENT_SOURCE})"
+    peer["Supplementary requirement source"] = [
+        USB_CET1_REQUIREMENT_SOURCE if company == "U.S. Bancorp" else ""
+        for company in peer["Holding company"]
+    ]
+
     peer["Difference to filed requirement (pp)"] = (peer.iloc[:, 1] - peer.iloc[:, 2]).round(2)
     with st.expander("Bank peer comparison · 30 September 2026", expanded=True):
         st.dataframe(peer, hide_index=True, column_config=cols)
@@ -292,7 +301,8 @@ def render_bank_risk(table_md, *, preview=False):
               + ", ".join(f"{label} {value:,.2f} USDm" for label, value in zip(labels, adjustments))
               + ".\n\n" + table_md(sensitivity.round(2))
               + "\n\n## 10-Q funding, asset quality and capital\n\n" + table_md(evidence)
-              + "\n\n" + table_md(derived) + "\n\n## Standardized CET1 peer comparison\n\n" + table_md(peer)
+              + "\n\n" + table_md(derived) + "\n\n## Standardized CET1 peer comparison\n\n" + table_md(peer.drop(columns="Supplementary requirement source"))
+              + "\n\n" + usb_requirement
               + ("\n\n## Holding-company peer earnings and deposits · Q3 2026\n\n"
                  "GAAP basis. Citi credit provision excludes policyholder benefits and claims.\n\n"
                  + table_md(peer_operating.round(2)) if peer_operating is not None else "")
@@ -328,6 +338,7 @@ def render_bank_risk(table_md, *, preview=False):
     st.markdown(f"[JPMorgan Q3 2026 SEC earnings exhibit]({url})")
     st.download_button("Bank risk report (Markdown)", report, "ATLAS_JPM_bank_risk.md", "text/markdown")
     st.download_button("Bank balance sheet and capital evidence (CSV)", evidence.to_csv(index=False), "ATLAS_JPM_bank_evidence.csv", "text/csv")
+    st.markdown(usb_requirement)
     st.download_button("Bank standardized capital comparison (CSV)", peer.to_csv(index=False), "ATLAS_bank_capital_peers.csv", "text/csv")
     st.download_button("Bank risk metrics (CSV)", historical.to_csv(index=False), "ATLAS_JPM_bank_metrics.csv", "text/csv")
     try:
