@@ -37,13 +37,13 @@ if (credit.render_bank_risk is not bank.render_bank_risk
         or credit.render_reverse is not reverse.render_reverse
         or credit.build_research_pdf is not report.build_research_pdf):
     credit = reload(credit)
-treasury = current_module("treasury_cases_ui", "DEBT_INSTRUMENTS_GUIDE_TITLE")
+treasury = current_module("treasury_cases_ui", "COMPARISON_REPORT_LABEL")
 if treasury.render_home_depot is not home_depot.render_home_depot:
     treasury = reload(treasury)
 
 st.set_page_config(page_title="ATLAS Credit Intelligence Public Preview", layout="wide")
 st.title("ATLAS")
-st.caption("Public Credit Preview · v2.4.0-preview.25")
+st.caption("Public Credit Preview · v2.4.0-preview.26")
 st.caption("Reviewed historical filings and conditional scenarios. Live SEC and market-data retrieval are disabled.")
 with st.expander("Find a case by company or analysis"):
     st.markdown(

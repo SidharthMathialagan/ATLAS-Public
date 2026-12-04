@@ -26,6 +26,7 @@ from treasury_cases import (
 CUMULATIVE_TREASURY_MATURITIES = 1
 
 
+COMPARISON_REPORT_LABEL = "Treasury comparison"
 DEBT_INSTRUMENTS_GUIDE_TITLE = "Understand the Metrics · Debt instruments and maturity concentration"
 FX_EXPOSURE_GUIDE = (
     "Transaction exposure is the change in home-currency cash needed to make a foreign-currency payment. "
@@ -192,14 +193,38 @@ def render_treasury(table_md, *, preview=False):
         rows = [home_depot_comparison_row(), *comparison(tuple(CASES))] if expanded else comparison()
         frame = pd.DataFrame(rows)
         st.dataframe(frame, hide_index=True)
-        st.write("Verizon’s first maturity bucket is a larger share of its disclosed repayment schedule. "
-                 "The schedules differ in lease treatment and can cover different fiscal periods. Read each scope before comparing.")
-        st.caption("Cash investment follows each case’s filing scope. A historical cash residual shows cash generation "
-                   "after investment. Debt service, refinancing proceeds and facility availability are evaluated in each borrower case.")
+        maturity_context = (
+            "Verizon’s first maturity bucket is a larger share of its disclosed repayment schedule. "
+            "The schedules differ in lease treatment and can cover different fiscal periods. Read each scope before comparing."
+        )
+        cash_context = (
+            "Cash investment follows each case’s filing scope. A historical cash residual shows cash generation "
+            "after investment. Debt service, refinancing proceeds and facility availability are evaluated in each borrower case."
+        )
+        st.write(maturity_context)
+        st.caption(cash_context)
+        rate_context = ""
         if expanded:
-            st.caption("Home Depot’s modeled $54m annual interest change per 100 bp uses its disclosed post-swap "
-                       "floating principal. The issuer-reported sensitivity column is reserved for figures reported directly.")
+            rate_context = (
+                "Home Depot’s modeled $54m annual interest change per 100 bp uses its disclosed post-swap "
+                "floating principal. The issuer-reported sensitivity column is reserved for figures reported directly."
+            )
+            st.caption(rate_context)
         st.download_button("Download Treasury comparison (CSV)", frame.to_csv(index=False), "treasury_comparison.csv")
+        report = (
+            f"# {name}\n\n{maturity_context}\n\n"
+            + table_md(frame.iloc[:, :6].round(2))
+            + f"\n\n## Cash generation and investment\n\n{cash_context}\n\n"
+            + table_md(frame.iloc[:, [0, 6, 7, 8]].round(2))
+            + "\n\n## Reported financing evidence\n\n"
+            + (rate_context + "\n\n" if rate_context else "")
+            + table_md(frame.iloc[:, [0, 9, 10]].round(2).astype(object).fillna("Unavailable"))
+            + "\n\n## Borrowing scope and original filings\n\n"
+            + "\n".join(f"- [{row['Borrower']} original filing]({row['Source']}). {row['Maturity scope']}" for row in rows)
+        )
+        download_treasury_report(COMPARISON_REPORT_LABEL, report, "ATLAS_treasury_comparison",
+                                 company=name, ticker="Treasury", date="See borrower reporting dates",
+                                 source="Original annual filings")
         return
     case = CASES[name]
     frame = pd.DataFrame(evidence_rows(name))
