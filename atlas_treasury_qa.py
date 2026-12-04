@@ -10,6 +10,12 @@ class TreasuryReferenceTests(unittest.TestCase):
         self.assertEqual(totals["Current + noncurrent carrying (USDm)"], 51308)
         self.assertEqual(totals["Contractual nonlease principal across maturity buckets (USDm)"], 49397)
 
+    def test_reported_home_depot_backup_commitments(self):
+        from home_depot_credit import BACKUP_FACILITIES
+
+        self.assertEqual(sum(amount for _, amount, _ in BACKUP_FACILITIES), 11000)
+        self.assertEqual(sum(amount for _, amount, date in BACKUP_FACILITIES if date == "July 2026"), 4500)
+
     def test_annual_interest_shocks(self):
         table = reference_rate_sensitivity()
         self.assertEqual(list(table.itertuples(index=False, name=None)),

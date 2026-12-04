@@ -16,6 +16,12 @@ COMMERCIAL_PAPER_BACKSTOP_NOTE = (
     "its $11.0bn commercial paper programme. Outstanding commercial paper was $4.5bn. "
     "The company reported no backup facility draws and compliance with its facility covenants."
 )
+BACKUP_FACILITIES = (
+    ("Five-year", 3500, "May 2030"),
+    ("Amended and restated 364-day", 3500, "July 2026"),
+    ("Three-year", 3000, "July 2028"),
+    ("Additional 364-day", 1000, "July 2026"),
+)
 MATURITY = (4684, 3625, 3115, 3852, 2072, 32049)
 LEASES = (391, 386, 346, 318, 294, 1856)
 SENIOR_NOTES = (("3.00% · April 2026", 1300, 1299), ("5.15% · June 2026", 1500, 1499),
@@ -178,11 +184,17 @@ def render_home_depot(table_md, *, preview=False, treasury=False):
     st.caption("Historical $16,325m operating cash plus $2,405m cash interest less $3,679m capex is a $15,051m benchmark. "
                "The denominator includes disclosed nonlease principal, rounded senior-note interest and gross finance lease payments. "
                "Commercial paper rollover and interest on other debt must be assessed separately. Operating lease cash is embedded in historical CFO.")
+    facilities = pd.DataFrame(BACKUP_FACILITIES, columns=["Backup credit facility", "Commitment (USDm)", "Reported expiry"])
+    facility_scope = (
+        "At 1 February 2026, Home Depot reported $11.0bn of backstop commitments, $4.5bn of commercial "
+        "paper outstanding, no facility draws and compliance with facility covenants. Two facilities totaling "
+        "$4.5bn had July 2026 expiries in this snapshot. Commitments support commercial paper, so funding "
+        "scenarios require a separate input after allowing for that overlap and draw conditions. Independent "
+        "covenant headroom requires applicable executed terms and borrower inputs."
+    )
     with st.expander("Commercial paper backstop and covenant evidence"):
-        st.write(COMMERCIAL_PAPER_BACKSTOP_NOTE)
-        st.caption("The backstop and commercial paper programme overlap. Available financing in the scenario "
-                   "is an analyst input after allowing for that overlap and draw conditions. Covenant headroom "
-                   "requires the applicable executed terms and borrower inputs.")
+        st.write(facility_scope)
+        st.dataframe(facilities, hide_index=True)
         st.markdown(f"[Home Depot FY2025 annual report]({SOURCE})")
     funding = None
     if treasury or not preview:
@@ -292,6 +304,8 @@ def render_home_depot(table_md, *, preview=False, treasury=False):
                  "change the actual cash interest.")
     report = ("# ATLAS | Home Depot credit evidence\n\n" + table_md(debt) + "\n\n" + table_md(short)
               + "\n\n" + table_md(schedule) + ("\n\n" + maturity_range_text if maturity_range_text else "")
+              + "\n\n## Commercial paper and backup facilities\n\n" + facility_scope
+              + "\n\n" + table_md(facilities)
               + "\n\n## Reference rate sensitivities\n\n" + table_md(sensitivity)
               + f"\n\nRate shock {rate:.2f} pp adds {extra:,.2f} USDm. Historical CFADS benchmark {HISTORICAL_CFADS:,} USDm "
               f"against selected annual obligations {service:,.2f} USDm. Coverage proxy {HISTORICAL_CFADS/service:.2f}×. "
