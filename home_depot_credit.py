@@ -24,7 +24,9 @@ REFERENCE_SHOCKS_BP = (50, 100, 200, 300)
 NONLEASE_PRINCIPAL = MATURITY[0]
 SENIOR_INTEREST = 2000  # issuer rounded near-term amount, includes active swaps
 GROSS_FINANCE_LEASE = LEASES[0]
-HISTORICAL_CFADS = 16325 + 2405 - 3679
+HISTORICAL_CFO = 16325
+HISTORICAL_CAPEX = 3679
+HISTORICAL_CFADS = HISTORICAL_CFO + 2405 - HISTORICAL_CAPEX
 
 
 def debt_totals():
@@ -44,6 +46,23 @@ def debt_totals():
 def annual_floating_interest_change(shock_bp):
     """USDm under full-year pass-through and constant post-swap principal."""
     return POST_SWAP_FLOATING_PRINCIPAL * shock_bp / 10_000
+
+
+def home_depot_comparison_row():
+    totals = debt_totals()
+    return {
+        "Borrower": "Home Depot", "Reporting date": "2026-02-01",
+        "Debt carrying value (USDm)": totals["Reconciled long-term carrying total (USDm)"],
+        "Reported maturity total (USDm)": sum(MATURITY), "First-year maturities (USDm)": MATURITY[0],
+        "First-year share (%)": 100 * MATURITY[0] / sum(MATURITY),
+        "Operating cash flow (USDm)": HISTORICAL_CFO, "Cash investment (USDm)": HISTORICAL_CAPEX,
+        "Operating cash less cash investment (USDm)": HISTORICAL_CFO - HISTORICAL_CAPEX,
+        "Reported undrawn revolver (USDm)": None,
+        "Reported annual interest increase at +100 bp (USDm)": None,
+        "Maturity scope": "Nonlease long-term principal. Carrying debt includes finance leases. "
+                          "Commercial paper is outside both amounts.",
+        "Source": SOURCE,
+    }
 
 
 def reference_rate_sensitivity():

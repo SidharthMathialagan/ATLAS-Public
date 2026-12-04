@@ -97,11 +97,15 @@ def evidence_rows(name):
             for bucket, amount in zip(maturity_buckets(case["first_year"]), case["maturities"], strict=True)]
 
 
+COMPARISON_INCLUDES_CASH_INPUTS = True
+
+
 def comparison(names=("Verizon", "Union Pacific")):
     return [{"Borrower": name, "Reporting date": case["reporting_date"], "Debt carrying value (USDm)": case["carrying"],
              "Reported maturity total (USDm)": sum(case["maturities"]),
              "First-year maturities (USDm)": case["maturities"][0],
              "First-year share (%)": 100 * case["maturities"][0] / sum(case["maturities"]),
+             "Operating cash flow (USDm)": case["cfo"], "Cash investment (USDm)": case["investment"],
              "Operating cash less cash investment (USDm)": case["cfo"] - case["investment"],
              "Reported undrawn revolver (USDm)": case["revolver"],
              "Reported annual interest increase at +100 bp (USDm)": case["rate_shock"],

@@ -9,7 +9,7 @@ from atlas_config import sec_contact
 from financial_engine import get_filing_html
 from treasury_filing import annual_maturity_candidates, financing_table_candidates, note_term_table_candidates
 
-from home_depot_credit import render_home_depot
+from home_depot_credit import home_depot_comparison_row, render_home_depot
 from report_pdf import build_research_pdf
 from treasury_covenants import (
     CAT_AGREEMENT, CAT_EQUITY, CAT_FILING, CAT_NET_WORTH_FLOOR, CAT_PENSION_AOCI,
@@ -23,7 +23,7 @@ from treasury_cases import (
 )
 
 
-TREASURY_SPECIALIST_REPORT_EDITION = 1
+TREASURY_COMPARISON_EDITION = 1
 
 
 def download_treasury_report(label, report, filename, *, company, ticker, date, source):
@@ -169,10 +169,17 @@ def render_treasury(table_md, *, preview=False):
         render_home_depot(table_md, preview=preview, treasury=True)
         return
     if name not in CASES:
-        frame = pd.DataFrame(comparison(tuple(CASES)) if name == "Reviewed Treasury borrowers comparison" else comparison())
+        expanded = name == "Reviewed Treasury borrowers comparison"
+        rows = [home_depot_comparison_row(), *comparison(tuple(CASES))] if expanded else comparison()
+        frame = pd.DataFrame(rows)
         st.dataframe(frame, hide_index=True)
         st.write("Verizon’s first maturity bucket is a larger share of its disclosed repayment schedule. "
                  "The schedules differ in lease treatment and can cover different fiscal periods. Read each scope before comparing.")
+        st.caption("Cash investment follows each case’s filing scope. A historical cash residual shows cash generation "
+                   "after investment. Debt service, refinancing proceeds and facility availability are evaluated in each borrower case.")
+        if expanded:
+            st.caption("Home Depot’s modeled $54m annual interest change per 100 bp uses its disclosed post-swap "
+                       "floating principal. The issuer-reported sensitivity column is reserved for figures reported directly.")
         st.download_button("Download Treasury comparison (CSV)", frame.to_csv(index=False), "treasury_comparison.csv")
         return
     case = CASES[name]
