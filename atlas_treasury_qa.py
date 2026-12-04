@@ -257,6 +257,9 @@ class BorrowerReverseFundingTests(unittest.TestCase):
         result = next(x.value for x in app.dataframe if "Constraint" in x.value)
         self.assertEqual(len(result), 6)
         self.assertAlmostEqual(result.iloc[3]["Passing boundary or endpoint"], 438.5416667, delta=.01)
+        labels = {item.proto.label for item in app.get("download_button")}
+        self.assertIn("Download Treasury funding report (Markdown)", labels)
+        self.assertIn("Download Treasury funding report (PDF)", labels)
 
 class CaterpillarCovenantTests(unittest.TestCase):
     def test_parent_equity_reconciliation_and_subsidiary_scope(self):

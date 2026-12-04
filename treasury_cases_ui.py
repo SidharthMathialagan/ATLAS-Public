@@ -10,6 +10,7 @@ from financial_engine import get_filing_html
 from treasury_filing import annual_maturity_candidates, financing_table_candidates, note_term_table_candidates
 
 from home_depot_credit import render_home_depot
+from report_pdf import build_research_pdf
 from treasury_covenants import (
     CAT_AGREEMENT, CAT_EQUITY, CAT_FILING, CAT_NET_WORTH_FLOOR, CAT_PENSION_AOCI,
     CFSC_COVERAGE_FLOOR, cat_covenant_evidence, cat_net_worth, conditional_cfsc_coverage, covenant_headroom,
@@ -22,7 +23,7 @@ from treasury_cases import (
 )
 
 
-WORKED_EXAMPLES_EDITION = 1
+TREASURY_FUNDING_REPORT_EDITION = 1
 
 
 def render_cat_covenants():
@@ -340,6 +341,7 @@ def render_treasury(table_md, *, preview=False):
                            "a dated intra-year cash forecast. The final negative balance equals modeled unmet funding.")
                 st.download_button("Download selected cash bridge (CSV)", waterfall.to_csv(index=False),
                                    f"{name}_cash_bridge.csv")
+                reverse_section = ""
                 if st.checkbox("Run reverse tests on a displayed scenario", key=f"treasury_reverse_{name}"):
                     target = st.number_input("Analytical coverage target", .01, 10., 1., key=f"cov_target_{name}")
                     upper = st.number_input("Maximum coupon to test (%)", coupon, 100., max(coupon, 20.))
@@ -353,3 +355,50 @@ def render_treasury(table_md, *, preview=False):
                                "shows the end of the chosen range. Coverage and funding are distinct constraints.")
                     st.download_button("Download reverse funding results (CSV)", reverse.to_csv(index=False),
                                        f"{name}_reverse_funding.csv")
+
+                    reverse_section = (
+                        f"\n\n## Reverse stress tests\n\nCoverage target {target:.2f}×. "
+                        f"Maximum tested coupon {upper:.2f}%. "
+                        "A passing boundary is conditional on financing availability.\n\n"
+                        + table_md(reverse[["Constraint", "Passing boundary or endpoint", "status"]].round(4))
+                    )
+                chosen = rows[selected]
+                assumptions = {f"{label} (USDm)": inputs[key] for key, label in labels.items()}
+                assumptions.update({"Replacement coupon (%)": coupon, "Upfront fee (%)": fee,
+                                    "Transition year fraction outstanding": fraction,
+                                    "Replacement term (years)": term,
+                                    "Equal principal repayments after transition": "Yes" if amortize else "No"})
+                if operating_model:
+                    assumptions.update({"Historical net cash interest (USDm)": historical_interest,
+                                        "Revenue change (%)": growth, "Additional margin change (pp)": margin,
+                                        "Fixed cost share (%)": fixed, "EBITDA change realized in cash (%)": realization})
+                summary_columns = [column for column in (
+                    "Operating method", "Replacement assumption", "Projected EBITDA (USDm)",
+                    "Cash available for debt service (USDm)", "Coverage proxy (×)", "Unmet funding (USDm)",
+                ) if column in results]
+                report = (
+                    f"# {name} | Treasury funding analysis\n\n"
+                    f"## Filing and debt scope\n\nFiling as of {case['reporting_date']}. {case['scope']}\n\n"
+                    f"[Original Form 10-K · {case['note']}]({case['url']})\n\n"
+                    "## Analyst assumptions\n\n"
+                    + table_md(pd.DataFrame(assumptions.items(), columns=["Assumption", "Value"]))
+                    + "\n\n## Annual funding scenarios\n\n"
+                    + table_md(results[summary_columns].round(3))
+                    + f"\n\n## Selected cash bridge\n\n{chosen.get('Operating method', 'Direct cash inputs')} · "
+                    f"{chosen['Replacement assumption']} replacement. "
+                    "This annual bridge does not establish when liquidity is available during the year. "
+                    "It excludes interest on facility draws.\n\n"
+                    + table_md(waterfall.round(3))
+                    + reverse_section
+                )
+                filename = f"ATLAS_{name.replace(' ', '_')}_treasury_funding"
+                st.download_button("Download Treasury funding report (Markdown)", report, f"{filename}.md",
+                                   "text/markdown")
+                try:
+                    pdf = build_research_pdf(report, company=name, ticker=name, source="SEC filing and analyst assumptions",
+                                             latest_session=case["reporting_date"], report_title="Treasury Funding Analysis")
+                except ImportError:
+                    st.info("Install the PDF reporting dependency to enable PDF exports.")
+                else:
+                    st.download_button("Download Treasury funding report (PDF)", pdf, f"{filename}.pdf",
+                                       "application/pdf")
