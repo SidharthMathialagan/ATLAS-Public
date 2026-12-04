@@ -1,4 +1,6 @@
-# ATLAS Treasury Preview 2.4.0-preview.1
+# ATLAS 2.4 Public Preview release notes
+
+## Preview 1
 
 The offline Treasury workspace offers reviewed Home Depot, Verizon and Union
 Pacific cases and a Verizon–Union Pacific maturity comparison. The Credit
@@ -91,3 +93,26 @@ in separate tables to keep filing dates, financial amounts and links readable.
 Adds Q3 2026 reported interest-bearing deposit costs across five bank holding
 companies. The dashboard and exports preserve quarter-average balances,
 quarterly expense, issuer annualization and original filing links.
+
+
+## Previews 12–15
+
+Adds worked bank, refinancing and covenant examples. Treasury funding reports
+export the selected inputs, liquidity bridge and reverse thresholds. Caterpillar
+and ExxonMobil add source-linked PDF and Markdown, with a selected FX CSV for
+ExxonMobil. Kroger's reverse research exports serve the displayed results without
+rerunning the model on download.
+
+## Previews 16–19
+
+Adds Home Depot to the five-borrower Treasury comparison and cumulative schedule
+columns to all five cases. Home Depot shows nonlease principal separately from
+gross finance lease payments. Verizon and Walmart add gross FX reports. Home
+Depot expands from three to 14 checked exact note maturity dates and retains the
+source for each date.
+
+## Previews 20–21
+
+Adds a same-date consumer and retail loan-mix comparison to the public five-bank
+case. Categories follow each issuer's reporting scope. The new case guide
+identifies the analyses supported by each workspace. Live retrieval remains disabled.

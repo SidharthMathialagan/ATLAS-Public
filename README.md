@@ -26,9 +26,19 @@ The historical timing case changes when modeled operating cash and cash PP&E lan
 | --- | --- |
 | Local workstation | One- and three-session market studies, peer comparisons, SEC financial statements, EPS and valuation attribution, operating stress, credit analysis and reports. Local live-data use is subject to provider terms and SEC access requirements. |
 | Public source | Application code, financial methodology, selected filing extracts, synthetic market tests and Kroger screenshots. Public viewing does not grant a general software licence. |
-| Public Preview entry point | Kroger financial history, credit metrics, equal and historical timing, liquidity and stress scenarios, and PDF, Markdown and CSV reports. Live SEC, live market retrieval and arbitrary ticker lookup are disabled. |
+| Public Preview entry point | Reviewed corporate credit, Treasury and bank cases with conditional scenarios and source-linked exports. Live SEC, live market retrieval and arbitrary ticker lookup are disabled. |
 
 Market-model residuals and observed peer spreads answer different questions. Valuation attribution reconciles historical price changes mathematically. Union Pacific illustrates a balance-sheet and financing reconciliation where the evidence is insufficient for timed debt-service projections. ATLAS supports research and education, with no investment recommendations, credit ratings or automated lending decisions.
+
+## ATLAS 2.4 · Treasury, refinancing and Bank Risk
+
+Open the [hosted Public Preview](https://atlas-credit.streamlit.app/) and expand **Find a case by company or analysis**.
+
+- **Treasury & Debt Intelligence** shows five reviewed borrower schedules, cumulative maturity buckets and a cross-borrower comparison. Home Depot’s instrument ledger distinguishes carrying value, contractual principal and sourced dates. The shared funding model shows how operating cash, refinancing costs and facility access affect annual liquidity.
+- **FX and covenants** covers gross currency scenarios for Verizon, Walmart and the historical ExxonMobil predecessor. Caterpillar’s parent net worth is reconciled to the executed credit agreement. Cat Financial’s observations use a separate borrower perimeter.
+- **Credit Intelligence** retains Kroger’s timing and reverse stress cases, the Walmart–Verizon cash comparison, and Home Depot. JPMorgan’s Bank Risk case compares five holding companies across profitability, portfolio mix, credit losses, funding, capital and regulatory liquidity.
+
+Check each case’s reporting date and debt scope before comparing. Conditional scenarios depend on analyst assumptions about cash, funding and refinancing availability. See the [Treasury preview notes](TREASURY_PREVIEW.md) for the published scope.
 
 ## Run locally
 
