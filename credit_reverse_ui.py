@@ -35,6 +35,9 @@ def threshold_table(findings):
                          for key, item in findings.items()])
 
 
+REVERSE_DOWNLOAD_EDITION = 1
+
+
 def render_reverse(case, facts, schedule, rows, weights, table_md):
     st.subheader("Reverse Stress Testing")
     st.write("Choose a financial threshold and find how much additional stress crosses it.")
@@ -148,13 +151,17 @@ def render_reverse(case, facts, schedule, rows, weights, table_md):
                            "## Refinancing and cash timing comparisons", table_md(comparison.round(4)),
                            "## Combined sensitivity", table_md(cells[[label, other, title]].round(4)),
                            "[Kroger FY2025 Form 10-K](https://www.sec.gov/Archives/edgar/data/56873/000110465926037723/kr-20260131x10k.htm)"))
-    st.download_button("Download reverse stress report (Markdown)", report, "ATLAS_KR_reverse_stress.md", "text/markdown")
-    st.download_button("Download combined sensitivity (CSV)", cells.to_csv(index=False), "ATLAS_KR_reverse_matrix.csv", "text/csv")
-    st.download_button("Download reverse thresholds (CSV)", table.to_csv(index=False), "ATLAS_KR_reverse_thresholds.csv", "text/csv")
+    st.download_button("Download reverse stress report (Markdown)", report, "ATLAS_KR_reverse_stress.md", "text/markdown",
+                       on_click="ignore")
+    st.download_button("Download combined sensitivity (CSV)", cells.to_csv(index=False), "ATLAS_KR_reverse_matrix.csv", "text/csv",
+                       on_click="ignore")
+    st.download_button("Download reverse thresholds (CSV)", table.to_csv(index=False), "ATLAS_KR_reverse_thresholds.csv", "text/csv",
+                       on_click="ignore")
     try:
         pdf = build_research_pdf(report, company="The Kroger Co.", ticker="KR", source="SEC filings and analyst scenarios",
                                  latest_session="2026-01-31", report_title="Reverse Stress Research")
     except ImportError:
         st.info("Install the PDF reporting dependency to enable the PDF export.")
     else:
-        st.download_button("Download reverse stress report (PDF)", pdf, "ATLAS_KR_reverse_stress.pdf", "application/pdf")
+        st.download_button("Download reverse stress report (PDF)", pdf, "ATLAS_KR_reverse_stress.pdf", "application/pdf",
+                           on_click="ignore")
