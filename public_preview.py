@@ -43,7 +43,7 @@ if treasury.render_home_depot is not home_depot.render_home_depot:
 
 st.set_page_config(page_title="ATLAS Credit Intelligence Public Preview", layout="wide")
 st.title("ATLAS")
-st.caption("Public Credit Preview · v2.4.0-preview.21")
+st.caption("Public Credit Preview · v2.4.0-preview.22")
 st.caption("Reviewed historical filings and conditional scenarios. Live SEC and market-data retrieval are disabled.")
 with st.expander("Find a case by company or analysis"):
     st.markdown(

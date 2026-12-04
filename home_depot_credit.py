@@ -282,7 +282,13 @@ def render_home_depot(table_md, *, preview=False, treasury=False):
     with st.expander("Understand the Metrics · Principal, carrying value and rate exposure"):
         st.write("Principal is what the issuer owes at maturity. Carrying value is the accounting balance. "
                  "If $100m face value carries at $98m after costs, the maturity schedule still uses $100m. "
-                 "Swap-adjusted floating principal is the more relevant base for a floating-rate sensitivity.")
+                 "A fixed coupon stays constant under the instrument terms. A floating coupon resets with "
+                 "a reference rate. A receive-fixed, pay-floating interest-rate swap can turn fixed-rate debt "
+                 "into effective floating-rate exposure while the swap is in place.")
+        st.write("Home Depot reported about $5.4bn of post-swap floating-rate principal. A one-percentage-point "
+                 "increase on that balance implies about $54m of additional annual interest if the balance "
+                 "and hedge exposure stay constant for the year. Timing, rate floors and hedge expiry can "
+                 "change the actual cash interest.")
     report = ("# ATLAS | Home Depot credit evidence\n\n" + table_md(debt) + "\n\n" + table_md(short)
               + "\n\n" + table_md(schedule) + ("\n\n" + maturity_range_text if maturity_range_text else "")
               + "\n\n## Reference rate sensitivities\n\n" + table_md(sensitivity)

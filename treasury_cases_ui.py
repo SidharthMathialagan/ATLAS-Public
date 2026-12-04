@@ -379,7 +379,13 @@ def render_treasury(table_md, *, preview=False):
                                            f"{name}_filing_evidence.csv", key=f"treasury_download_{name}")
                 else:
                     st.info("No unambiguous six-bucket annual table was identified.")
-    with st.expander("Understand the Metrics · Maturity concentration"):
+    with st.expander("Understand the Metrics · Debt instruments and maturity concentration"):
+        st.write("A bond or term loan commits the borrower to a repayment schedule. Commercial paper is "
+                 "short-term borrowing that may need to be rolled over frequently. A revolving credit facility "
+                 "provides access to funds up to its limit if the borrower can meet its draw conditions. "
+                 "For example, if $300m of commercial paper already relies on a $500m facility as a backstop, "
+                 "$200m remains before any other limits or draws. Counting the full $500m as separate funding "
+                 "would count the same support twice.")
         st.write("Divide the first-year maturity bucket by the total disclosed schedule. "
                  "For example, $2bn due next year out of $20bn is 10%. "
                  "The measure indicates how much repayment is concentrated near term. "
