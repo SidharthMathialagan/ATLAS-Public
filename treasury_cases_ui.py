@@ -26,6 +26,23 @@ from treasury_cases import (
 CUMULATIVE_TREASURY_MATURITIES = 1
 
 
+FX_EXPOSURE_GUIDE = (
+    "Transaction exposure is the change in home-currency cash needed to make a foreign-currency payment. "
+    "For unhedged principal of €100m, a move from 1.10 to 1.21 USD per EUR raises the USD equivalent "
+    "from $110m to $121m. Matching currency receipts or swap cash flows can alter the cash result.",
+    "Translation exposure arises when foreign-currency balances are expressed in the reporting currency. "
+    "The USD value can change before any payment is made. The accounting effect depends on the item and hedge designation.",
+    "Economic exposure covers longer-term effects on pricing, costs and competitiveness. "
+    "A debt schedule alone cannot measure it.",
+)
+
+
+def render_fx_guide():
+    with st.expander("Understand the Metrics · Currency exposure"):
+        for explanation in FX_EXPOSURE_GUIDE:
+            st.write(explanation)
+
+
 def download_treasury_report(label, report, filename, *, company, ticker, date, source):
     st.download_button(f"Download {label} (Markdown)", report, f"{filename}.md", "text/markdown")
     try:
@@ -148,6 +165,7 @@ def render_exxon_predecessor(table_md):
         "Net hedge exposure and cash-flow effects require additional inputs.\n\n"
         + table_md(fx.round(2))
     )
+    render_fx_guide()
     download_treasury_report("predecessor debt and FX report", report, "ATLAS_XOM_predecessor_debt_fx",
                              company="Exxon Mobil Corporation", ticker="XOM", date="2025-12-31",
                              source="Predecessor Form 10-K and registrant transition Form 10-Q")
@@ -250,6 +268,21 @@ def render_treasury(table_md, *, preview=False):
             st.caption("Illustration uses original issued principal before hedges. If EUR 100m costs $1.10 per euro, "
                        "a 10% stronger euro raises the USD equivalent by $11m. This does not establish current "
                        "outstanding face amount, net FX exposure, or accounting P&L.")
+            if start is not None:
+                report_values = fx.drop(columns="Source").round(4).assign(
+                    **{"Assumed USD per unit": f"{start:.4f}"}
+                ).T.reset_index().set_axis(["Measure", "Value"], axis=1)
+                report = (
+                    "# Verizon | Foreign currency issuance\n\n"
+                    "## Filing evidence and selected FX assumptions\n\n"
+                    f"[FY2025 Form 10-K · Notes 7 and 9]({case['url']})\n\n"
+                    "The illustration uses gross original issue face before hedges. "
+                    "It does not establish current outstanding face or net FX exposure.\n\n"
+                    + table_md(report_values)
+                )
+                download_treasury_report("FX issuance report", report, "ATLAS_VZ_fx_issuance",
+                                         company=name, ticker="VZ", date=case["reporting_date"], source="SEC Form 10-K")
+        render_fx_guide()
     if name == "Walmart":
         with st.expander("Foreign currency debt and cash-flow hedges"):
             st.write(f"Walmart reported ${WALMART_CURRENCY_SWAP_NOTIONAL_USDM:,}m of fixed-for-fixed "
@@ -260,13 +293,26 @@ def render_treasury(table_md, *, preview=False):
                       for currency, _ in WALMART_FOREIGN_DEBT_USDM}
             translated = pd.DataFrame(translate_walmart_debt_proxy(shocks))
             st.dataframe(translated.round(2), hide_index=True)
-            st.metric("Gross translating effect before hedges", f"${translated['Gross change before hedging (USDm)'].sum():,.2f}m")
+            gross_change = translated["Gross change before hedging (USDm)"].sum()
+            st.metric("Gross translating effect before hedges", f"${gross_change:,.2f}m")
             st.caption("A positive shock means one unit of foreign currency costs more USD. The proxy scales "
                        "reported USD carrying values and holds other valuation effects constant. "
                        "Swap notional is a separate reference amount. Net exposure, net cash flows and hedge valuation "
                        "require a matched instrument schedule and swap terms.")
             st.download_button("Download gross FX translation illustration (CSV)",
                                translated.assign(Source=case["url"]).to_csv(index=False), "ATLAS_WMT_FX.csv")
+            report = (
+                "# Walmart | Gross currency translation\n\n"
+                "## Filing evidence and selected FX assumptions\n\n"
+                f"[FY2026 Form 10-K · Notes 4 and 7]({case['url']})\n\n"
+                f"Gross reporting-currency change before hedging: {gross_change:,.2f} USDm. "
+                "Positive shocks increase the USD equivalent. Matched instrument and swap terms are "
+                "required to measure net exposure or actual cash flows.\n\n"
+                + table_md(translated.round(2))
+            )
+            download_treasury_report("gross FX translation report", report, "ATLAS_WMT_fx_translation",
+                                     company=name, ticker="WMT", date=case["reporting_date"], source="SEC Form 10-K")
+        render_fx_guide()
     with st.expander("Revolving facility covenant evidence"):
         if name == "Verizon":
             st.write("Verizon reports that its revolving facility has no financial maintenance covenant. "
