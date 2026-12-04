@@ -23,10 +23,21 @@ from treasury_cases import (
 )
 
 
-TREASURY_FUNDING_REPORT_EDITION = 1
+TREASURY_SPECIALIST_REPORT_EDITION = 1
 
 
-def render_cat_covenants():
+def download_treasury_report(label, report, filename, *, company, ticker, date, source):
+    st.download_button(f"Download {label} (Markdown)", report, f"{filename}.md", "text/markdown")
+    try:
+        pdf = build_research_pdf(report, company=company, ticker=ticker, source=source,
+                                 latest_session=date, report_title=label.title())
+    except ImportError:
+        st.info("Install the PDF reporting dependency to enable PDF exports.")
+    else:
+        st.download_button(f"Download {label} (PDF)", pdf, f"{filename}.pdf", "application/pdf")
+
+
+def render_cat_covenants(table_md):
     st.subheader("Caterpillar and Cat Financial · facility covenants")
     st.caption("31 December 2025 · separate borrower perimeters · USD millions unless stated")
     evidence = pd.DataFrame(cat_covenant_evidence())
@@ -65,9 +76,30 @@ def render_cat_covenants():
                  "definitions, borrower group and measurement dates. A ratio from published statements "
                  "can differ when the agreement excludes particular items or averages balances.")
     st.download_button("Download covenant evidence (CSV)", evidence.to_csv(index=False), "ATLAS_CAT_covenant_evidence.csv")
+    report = (
+        "# Caterpillar and Cat Financial | Covenant evidence\n\n"
+        "## Contractual evidence\n\n"
+        f"[Executed agreement §§5.03–5.04]({CAT_AGREEMENT}) · [2025 Form 10-K]({CAT_FILING})\n\n"
+        "The parent net worth measure excludes signed pension and postretirement AOCI. "
+        "Cat Financial’s coverage and leverage ratios are issuer-reported. The lender numerator "
+        "and six month-end balances have yet to be independently recreated.\n\n"
+        + table_md(evidence[["Borrower", "Maintenance test", "Agreement section", "Test cadence"]])
+        + "\n\n## Reported balances and covenant headroom\n\n"
+        + table_md(evidence[["Maintenance test", "Unit", "Direction", "Threshold", "Issuer reported",
+                             "Independently reconciled", "Headroom on reported value"]].round(3))
+        + "\n\n## Conditional sensitivity\n\n"
+        f"Parent equity change {equity_change:,.2f} USDm and excluded pension AOCI change {pension_change:,.2f} USDm. "
+        f"Cat Financial coverage numerator change {cfsc_profit:,.2f}% and interest change {interest:,.2f}%. "
+        "Subsidiary sensitivity scales a rounded starting ratio and holds the lender definition constant.\n\n"
+        + table_md(results.round(3))
+    )
+    download_treasury_report("covenant report", report, "ATLAS_CAT_covenants",
+                             company="Caterpillar and Cat Financial", ticker="CAT", date="2025-12-31",
+                             source="Executed credit agreement and SEC Form 10-K")
 
 
-def render_exxon_predecessor():
+
+def render_exxon_predecessor(table_md):
     st.subheader("Exxon Mobil Corporation · predecessor Treasury evidence")
     st.caption("31 December 2025 · SEC CIK 34088 · USD millions")
     debt = pd.DataFrame(exxon_predecessor_debt().items(), columns=["Measure", "USDm"])
@@ -94,6 +126,32 @@ def render_exxon_predecessor():
     st.download_button("Download predecessor debt evidence (CSV)", debt.assign(
         Reporting_date="2025-12-31", SEC_CIK="34088", Source=EXXON_PREDECESSOR_FILING
     ).to_csv(index=False), "ATLAS_XOM_predecessor_debt.csv")
+    fx = pd.DataFrame([{"Foreign-currency appreciation (%)": shock,
+                       "Gross noncurrent foreign debt base (USDm)": EXXON_PREDECESSOR_NONCURRENT_FOREIGN_USDM,
+                       "Gross debt translation (USDm)": change}])
+    st.download_button("Download predecessor FX illustration (CSV)",
+                       fx.assign(Source=EXXON_PREDECESSOR_FILING).to_csv(index=False), "ATLAS_XOM_predecessor_fx.csv")
+    report = (
+        "# Exxon Mobil Corporation | Predecessor debt and FX\n\n"
+        "## Filing and borrower perimeter\n\n"
+        f"[Predecessor FY2025 Form 10-K · Note 12]({EXXON_PREDECESSOR_FILING}) · "
+        f"[Registrant transition · June 2026 Form 10-Q]({EXXON_TRANSITION_FILING})\n\n"
+        "The balance date is December 31, 2025 and the predecessor SEC CIK is 34088. "
+        "The successor registrant falls outside this snapshot.\n\n"
+        + table_md(debt)
+        + "\n\n## Disclosed maturity years\n\n"
+        "These four years are a partial schedule excluding finance leases.\n\n"
+        + table_md(maturities)
+        + "\n\n## Conditional currency translation\n\n"
+        "The gross foreign debt base is broader than the designated net investment hedge. "
+        "The uniform FX shock estimates gross carrying-value translation only. "
+        "Net hedge exposure and cash-flow effects require additional inputs.\n\n"
+        + table_md(fx.round(2))
+    )
+    download_treasury_report("predecessor debt and FX report", report, "ATLAS_XOM_predecessor_debt_fx",
+                             company="Exxon Mobil Corporation", ticker="XOM", date="2025-12-31",
+                             source="Predecessor Form 10-K and registrant transition Form 10-Q")
+
 
 
 def render_treasury(table_md, *, preview=False):
@@ -102,10 +160,10 @@ def render_treasury(table_md, *, preview=False):
                     "ExxonMobil predecessor debt and FX"))
     name = st.selectbox("Treasury case", choices)
     if name == "Caterpillar and Cat Financial covenants":
-        render_cat_covenants()
+        render_cat_covenants(table_md)
         return
     if name == "ExxonMobil predecessor debt and FX":
-        render_exxon_predecessor()
+        render_exxon_predecessor(table_md)
         return
     if name == "Home Depot":
         render_home_depot(table_md, preview=preview, treasury=True)
@@ -392,13 +450,6 @@ def render_treasury(table_md, *, preview=False):
                     + reverse_section
                 )
                 filename = f"ATLAS_{name.replace(' ', '_')}_treasury_funding"
-                st.download_button("Download Treasury funding report (Markdown)", report, f"{filename}.md",
-                                   "text/markdown")
-                try:
-                    pdf = build_research_pdf(report, company=name, ticker=name, source="SEC filing and analyst assumptions",
-                                             latest_session=case["reporting_date"], report_title="Treasury Funding Analysis")
-                except ImportError:
-                    st.info("Install the PDF reporting dependency to enable PDF exports.")
-                else:
-                    st.download_button("Download Treasury funding report (PDF)", pdf, f"{filename}.pdf",
-                                       "application/pdf")
+                download_treasury_report("Treasury funding report", report, filename, company=name,
+                                         ticker=name, date=case["reporting_date"],
+                                         source="SEC filing and analyst assumptions")
