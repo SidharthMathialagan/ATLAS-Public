@@ -10,6 +10,7 @@ from bank_risk_evidence import (
 from report_pdf import build_research_pdf
 
 REGULATORY_LIQUIDITY_GUIDE_TITLE = "Understand the Metrics · Regulatory liquidity"
+QUARTERLY_EARNINGS_CSV_LABEL = "Download conditional quarterly earnings (CSV)"
 REPORT_END = "2026-09-30"
 FILING_DATE = "2026-10-13"
 READY_METRICS = ("Managed net revenue", "Net interest income", "Noninterest revenue", "Noninterest expense",
@@ -299,7 +300,7 @@ def render_bank_risk(table_md, *, preview=False):
             "Deposit funding model applied": modeled_cost is not None,
             "SEC earnings exhibit": sources["Filing URL"].iat[0],
         })
-        st.download_button("Download conditional quarterly earnings (CSV)",
+        st.download_button(QUARTERLY_EARNINGS_CSV_LABEL,
                            earnings_export.to_csv(index=False), "ATLAS_JPM_conditional_earnings.csv",
                            "text/csv", on_click="ignore")
         st.caption("The NII shock excludes the separately entered funding cost. Changes in taxes, capital and liquidity are outside this earnings sensitivity.")
