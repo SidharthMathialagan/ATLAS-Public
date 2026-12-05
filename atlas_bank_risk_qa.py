@@ -31,8 +31,27 @@ class BankRiskTests(unittest.TestCase):
         next(x for x in app.number_input if x.label == "Analyst-verified accessible liquidity (USDm)").set_value(100000.)
         next(x for x in app.number_input if x.label == "Additional assets available for monetisation (USDm)").set_value(40000.)
         next(x for x in app.slider if x.label == "Assumed asset monetisation haircut (%)").set_value(25)
-        app.run()
+        import csv
+        from unittest.mock import patch
+
+        import streamlit as st
+
+        next(x for x in app.number_input if x.label == "Additional provision (USDm)").set_value(1000.)
+        with patch.object(st, "download_button", wraps=st.download_button) as downloads:
+            app.run()
         self.assertFalse(app.exception)
+        earnings_csv = next(
+            call.args[1] for call in downloads.call_args_list
+            if call.args[0] == "Download conditional quarterly earnings (CSV)"
+        )
+        earnings = next(
+            row for row in csv.DictReader(earnings_csv.splitlines())
+            if row["Measure"] == "Earnings proxy after provisions (USDm)"
+        )
+        self.assertEqual(float(earnings["Modeled quarterly value (USDm)"]), 17159)
+        self.assertEqual(float(earnings["Additional provision (USDm)"]), 1000)
+        self.assertEqual(earnings["Reporting date"], "2026-09-30")
+        self.assertIn("sec.gov/Archives/", earnings["SEC earnings exhibit"])
         bridge = next(table.value for table in app.dataframe if "Liquidity bridge" in table.value)
         values = dict(zip(bridge["Liquidity bridge"], bridge["USDm"], strict=True))
         self.assertAlmostEqual(values["Unmet funding (USDm)"], 9039.65)

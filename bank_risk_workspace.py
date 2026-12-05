@@ -292,6 +292,16 @@ def render_bank_risk(table_md, *, preview=False):
                                       extra_provision=adjustments[2], other_cost=adjustments[3])
         sensitivity = pd.DataFrame(result.items(), columns=["Measure", "Modeled quarterly value (USDm)"])
         st.dataframe(sensitivity.round(2), hide_index=True)
+        earnings_export = sensitivity.assign(**{
+            "Reporting date": REPORT_END,
+            "NII decline before separate funding cost (%)": decline,
+            **{f"{label} (USDm)": value for label, value in zip(labels, adjustments, strict=True)},
+            "Deposit funding model applied": modeled_cost is not None,
+            "SEC earnings exhibit": sources["Filing URL"].iat[0],
+        })
+        st.download_button("Download conditional quarterly earnings (CSV)",
+                           earnings_export.to_csv(index=False), "ATLAS_JPM_conditional_earnings.csv",
+                           "text/csv", on_click="ignore")
         st.caption("The NII shock excludes the separately entered funding cost. Changes in taxes, capital and liquidity are outside this earnings sensitivity.")
     with st.expander("Understand the Metrics · Bank earnings, loss and funding"):
         st.write("Net interest income is interest earned less interest paid. Growth can come from volumes, yields or funding costs. "
