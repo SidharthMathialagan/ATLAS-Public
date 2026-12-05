@@ -9,6 +9,7 @@ from bank_risk_evidence import (
 )
 from report_pdf import build_research_pdf
 
+REGULATORY_LIQUIDITY_GUIDE_TITLE = "Understand the Metrics · Regulatory liquidity"
 REPORT_END = "2026-09-30"
 FILING_DATE = "2026-10-13"
 READY_METRICS = ("Managed net revenue", "Net interest income", "Noninterest revenue", "Noninterest expense",
@@ -304,6 +305,18 @@ def render_bank_risk(table_md, *, preview=False):
                  "12% CET1 ratio. A funding shock can affect earnings, asset values and the size of the balance "
                  "sheet. Recalculating regulatory capital requires assumptions for those effects and for "
                  "what qualifies as capital under the applicable rules.")
+    with st.expander(REGULATORY_LIQUIDITY_GUIDE_TITLE):
+        st.write("The liquidity coverage ratio checks whether eligible liquid assets can cover modeled net "
+                 "cash outflows over 30 days. If a bank has $120m of eligible liquid assets after regulatory "
+                 "adjustments and $100m of modeled outflows net of eligible inflows, its LCR is 120%. "
+                 "The assets and outflows in that calculation follow regulatory definitions.")
+        st.write("The net stable funding ratio looks one year ahead. It applies regulatory weights to funding "
+                 "sources and to the assets and commitments they support. With $110m of available stable funding "
+                 "and $100m required, NSFR is 110%. A bank can improve its 30-day position by selling assets while "
+                 "its one-year funding mix remains dependent on short-term borrowing.")
+        st.write("The local deposit runoff bridge asks how much cash an analyst-defined outflow would use. "
+                 "To recalculate the regulatory ratios, an analyst also needs eligible asset classifications, "
+                 "funding maturities, regulatory weights and offsetting cash flows.")
     url = sources["Filing URL"].iat[0]
     funding_overview, wholesale_funding = funding_report_tables(peer_funding)
     report = ("# ATLAS bank earnings and risk analysis\n\nJPMorgan Chase & Co. consolidated holding company · "
