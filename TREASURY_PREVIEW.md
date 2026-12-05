@@ -1,5 +1,25 @@
 # ATLAS 2.4 Public Preview release notes
 
+## v2.4.0 · supported public release candidate
+
+The hosted Public Preview uses reviewed historical evidence and conditional
+scenarios. Treasury includes five borrower schedules, annual refinancing and
+operating stress, reverse funding thresholds, a maturity and cash comparison,
+gross FX translations and source-linked covenant cases. Bank Risk includes
+consolidated holding-company comparisons and a quarterly earnings scenario.
+Selected Treasury funding and bank earnings reports carry the same interpretation
+as the dashboard. The existing Kroger timing and reverse-stress cases are included.
+
+The public runtime disables live SEC and market-data retrieval. The capital,
+funding and runoff sensitivity controls for analyst-entered bank assumptions are
+local. Published numerical NSFR covers four June 2026 holding-company disclosures.
+The September loan concentration comparison requires populated Schedule HC-C
+reports. Net FX and certain contractual covenant sensitivities require matching
+source inputs. Annual cash bridges measure modeled funding requirements within
+the chosen period. Timing within the year requires dated obligations and cash
+availability.
+
+
 ## Preview 1
 
 The offline Treasury workspace offers reviewed Home Depot, Verizon and Union
