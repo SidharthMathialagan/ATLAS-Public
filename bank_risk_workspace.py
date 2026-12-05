@@ -10,6 +10,7 @@ from bank_risk_evidence import (
 from report_pdf import build_research_pdf
 
 REGULATORY_LIQUIDITY_GUIDE_TITLE = "Understand the Metrics · Regulatory liquidity"
+BANK_EARNINGS_STRESS_GUIDE = "Understand the Metrics · Bank earnings stress"
 QUARTERLY_EARNINGS_CSV_LABEL = "Download conditional quarterly earnings (CSV)"
 REPORT_END = "2026-09-30"
 FILING_DATE = "2026-10-13"
@@ -293,6 +294,17 @@ def render_bank_risk(table_md, *, preview=False):
                                       extra_provision=adjustments[2], other_cost=adjustments[3])
         sensitivity = pd.DataFrame(result.items(), columns=["Measure", "Modeled quarterly value (USDm)"])
         st.dataframe(sensitivity.round(2), hide_index=True)
+        baseline = row["Managed net revenue"] - row["Noninterest expense"] - row["Provision for credit losses"]
+        stressed = result["Earnings proxy after provisions (USDm)"]
+        earnings_interpretation = (
+            f"The selected shocks reduce the quarterly earnings proxy after credit provisions by "
+            f"${baseline - stressed:,.2f}m, from ${baseline:,.2f}m to ${stressed:,.2f}m. "
+            f"The {decline}% decline in net interest income accounts for "
+            f"${row['Net interest income'] * decline / 100:,.2f}m of that reduction. "
+            f"The separate funding-cost input contributes ${adjustments[1]:,.2f}m. "
+            "The result shows how much quarterly earnings could change before taxes under these assumptions."
+        )
+        st.write(earnings_interpretation)
         earnings_export = sensitivity.assign(**{
             "Reporting date": REPORT_END,
             "NII decline before separate funding cost (%)": decline,
@@ -316,6 +328,12 @@ def render_bank_risk(table_md, *, preview=False):
                  "12% CET1 ratio. A funding shock can affect earnings, asset values and the size of the balance "
                  "sheet. Recalculating regulatory capital requires assumptions for those effects and for "
                  "what qualifies as capital under the applicable rules.")
+    with st.expander(BANK_EARNINGS_STRESS_GUIDE):
+        st.write("Start with revenue less operating expenses and credit provisions. "
+                 "For example, if net interest income is $100m, a 10% reduction removes $10m. "
+                 "An additional $5m provision brings the combined earnings reduction to $15m. "
+                 "Apply a separate deposit-cost shock only if it is outside the assumed decline in net interest income. "
+                 "The scenario holds other inputs fixed, so it cannot estimate how customers or managers would respond.")
     with st.expander(REGULATORY_LIQUIDITY_GUIDE_TITLE):
         st.write("The liquidity coverage ratio checks whether eligible liquid assets can cover modeled net "
                  "cash outflows over 30 days. If a bank has $120m of eligible liquid assets after regulatory "
@@ -334,7 +352,7 @@ def render_bank_risk(table_md, *, preview=False):
               "Q3 2026 unaudited earnings exhibit.\n\n" + table_md(historical.round(2))
               + f"\n\n## Earnings sensitivity\n\nNII reduction {decline}%. Other income, funding, provision and noninterest expense shocks "
               + ", ".join(f"{label} {value:,.2f} USDm" for label, value in zip(labels, adjustments))
-              + ".\n\n" + table_md(sensitivity.round(2))
+              + ".\n\n" + earnings_interpretation + "\n\n" + table_md(sensitivity.round(2))
               + "\n\n## 10-Q funding, asset quality and capital\n\n" + table_md(evidence)
               + "\n\n" + table_md(derived) + "\n\n## Standardized CET1 peer comparison\n\n" + table_md(peer.drop(columns="Supplementary requirement source"))
               + "\n\n" + usb_requirement

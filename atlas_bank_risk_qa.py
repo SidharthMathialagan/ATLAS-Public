@@ -52,6 +52,12 @@ class BankRiskTests(unittest.TestCase):
         self.assertEqual(float(earnings["Additional provision (USDm)"]), 1000)
         self.assertEqual(earnings["Reporting date"], "2026-09-30")
         self.assertIn("sec.gov/Archives/", earnings["SEC earnings exhibit"])
+        interpretation = next(element.value for element in app.markdown
+                              if "The selected shocks reduce the quarterly earnings proxy" in element.value)
+        self.assertIn("$3,710.00m, from $20,869.00m to $17,159.00m", interpretation)
+        report = next(call.args[1] for call in downloads.call_args_list
+                      if call.args[0] == "Bank risk report (Markdown)")
+        self.assertIn(interpretation, report)
         bridge = next(table.value for table in app.dataframe if "Liquidity bridge" in table.value)
         values = dict(zip(bridge["Liquidity bridge"], bridge["USDm"], strict=True))
         self.assertAlmostEqual(values["Unmet funding (USDm)"], 9039.65)
