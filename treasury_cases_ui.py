@@ -30,6 +30,7 @@ WALMART_FACILITY_TITLE = "U.S. commercial paper backup facilities"
 RATE_EXPOSURE_COMPARISON_TITLE = "Post-hedge interest-rate exposure"
 HISTORICAL_MATURITY_DOWNLOAD = "Download {borrower} reviewed maturities (CSV)"
 COMPARISON_MATURITY_HEADING = "Reported debt and maturity concentration"
+SELECTED_FUNDING_INTERPRETATION_TITLE = "What the selected funding scenario means"
 DEBT_INSTRUMENTS_GUIDE_TITLE = "Understand the Metrics · Debt instruments and maturity concentration"
 FX_EXPOSURE_GUIDE = (
     "Transaction exposure is the change in home-currency cash needed to make a foreign-currency payment. "
@@ -543,7 +544,26 @@ def render_treasury(table_md, *, preview=False):
                     "Scenario for cash bridge and reverse tests", range(len(rows)),
                     format_func=lambda i: " · ".join(filter(None, (
                         rows[i].get("Operating method"), rows[i]["Replacement assumption"]))))
-                waterfall = pd.DataFrame(annual_funding_waterfall(rows[selected]))
+                chosen = rows[selected]
+                coverage = chosen["Coverage proxy (×)"]
+                shortfall = chosen["Unmet funding (USDm)"]
+                coverage_text = (
+                    f"Cash available for debt service covers {coverage:.2f}× modeled annual debt service."
+                    if coverage is not None else "This scenario has no positive modeled annual debt service."
+                )
+                funding_text = (
+                    f"The annual bridge leaves ${shortfall:,.2f}m of payments unfunded."
+                    if shortfall > 0 else "The annual bridge covers modeled payments under the selected funding assumptions."
+                )
+                interpretation = (
+                    f"{coverage_text} {funding_text} The selected scenario includes "
+                    f"${chosen['One-time financing fee (USDm)']:,.2f}m in upfront fees and "
+                    f"${chosen['Replacement interest in transition (USDm)']:,.2f}m in first-year interest on replacement debt. "
+                    "An annual result leaves the timing of cash and facility draw availability to separate review."
+                )
+                st.subheader(SELECTED_FUNDING_INTERPRETATION_TITLE)
+                st.write(interpretation)
+                waterfall = pd.DataFrame(annual_funding_waterfall(chosen))
                 st.dataframe(waterfall.round(3), hide_index=True)
                 st.caption("Running balances explain the arithmetic within the fiscal year. This is not "
                            "a dated intra-year cash forecast. The final negative balance equals modeled unmet funding.")
@@ -570,7 +590,6 @@ def render_treasury(table_md, *, preview=False):
                         "A passing boundary is conditional on financing availability.\n\n"
                         + table_md(reverse[["Constraint", "Passing boundary or endpoint", "status"]].round(4))
                     )
-                chosen = rows[selected]
                 assumptions = {f"{label} (USDm)": inputs[key] for key, label in labels.items()}
                 assumptions.update({"Replacement coupon (%)": coupon, "Upfront fee (%)": fee,
                                     "Transition year fraction outstanding": fraction,
@@ -592,6 +611,7 @@ def render_treasury(table_md, *, preview=False):
                     + table_md(pd.DataFrame(assumptions.items(), columns=["Assumption", "Value"]))
                     + "\n\n## Annual funding scenarios\n\n"
                     + table_md(results[summary_columns].round(3))
+                    + f"\n\n## Financial interpretation\n\n{interpretation}"
                     + f"\n\n## Selected cash bridge\n\n{chosen.get('Operating method', 'Direct cash inputs')} · "
                     f"{chosen['Replacement assumption']} replacement. "
                     "This annual bridge does not establish when liquidity is available during the year. "
